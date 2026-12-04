@@ -36,18 +36,17 @@ Whisker Menu est fourni par le paquet Debian `xfce4-whiskermenu-plugin`. XFCE No
 Une première application GTK4 est ajoutée au système Live :
 
 - Onglet **Notifications** : emplacement prévu pour l'historique et les réglages ; un bouton ouvre les paramètres XFCE existants.
-- Onglet **Quick Controls** : cartes d'état pour réseau, Bluetooth et audio, avec actualisation manuelle.
-- NetworkManager est interrogé via D-Bus pour l'état global et la radio Wi-Fi.
-- BlueZ est interrogé via D-Bus pour détecter les adaptateurs Bluetooth et leur état.
-- PipeWire est inspecté via son interface PulseAudio compatible avec `pactl` pour identifier le serveur et la sortie par défaut.
-- Les demandes de bascule Wi-Fi et Bluetooth nécessitent une confirmation explicite.
-- Les bascules passent par les API D-Bus natives de NetworkManager et BlueZ, avec les autorisations normales de la session et les règles système/PolicyKit.
+- Onglet **Quick Controls** : cartes d'état pour réseau, Bluetooth et audio.
+- NetworkManager et BlueZ sont interrogés via D-Bus pour les états réseau, Wi-Fi et Bluetooth.
+- Les demandes de bascule Wi-Fi et Bluetooth nécessitent une confirmation explicite et passent par les API natives, avec les autorisations normales de la session.
+- Le panneau audio liste les sorties et entrées, permet de choisir le périphérique par défaut, de régler le volume et le mute, et de gérer le volume/mute des applications en lecture.
+- Les commandes audio utilisent `pactl` dans la session utilisateur via la compatibilité PulseAudio de PipeWire.
 - Aucun `sudo`, shell administrateur ou helper privilégié personnalisé n'est utilisé.
 - Le prototype Bluetooth agit sur le premier adaptateur détecté ; la sélection multi-adaptateur reste à faire.
-- Audio, luminosité et Game Mode restent en lecture seule ou non implémentés.
+- Les profils audio avancés, l'égaliseur, les effets, la luminosité et Game Mode ne sont pas implémentés.
 - Les paquets `python3-gi`, `gir1.2-gtk-4.0`, `bluez` et `pulseaudio-utils` fournissent les dépendances de l'application.
 
-Il s'agit toujours d'une fenêtre d'application, pas du panneau coulissant final. Les changements D-Bus, l'autorisation réelle, les boîtes de dialogue GTK et le comportement matériel doivent être testés dans l'ISO avant de considérer ces commandes comme validées.
+Il s'agit toujours d'une fenêtre d'application, pas du panneau coulissant final. Les commandes D-Bus, l'autorisation réelle, la compatibilité JSON de pactl, les dialogues GTK et le comportement matériel doivent être testés dans l'ISO avant de considérer ces fonctions comme validées.
 
 ## Limites
 
