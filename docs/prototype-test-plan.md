@@ -1,0 +1,58 @@
+# Plan de validation — prototype Live 0.1
+
+**État initial :** non testé. Ce document sert à consigner les résultats du premier build et des essais.
+
+## A. Construction
+
+- [ ] Environnement Debian 13 amd64 préparé.
+- [ ] Paquets de construction installés.
+- [ ] Configuration Live Build générée.
+- [ ] Résolution des dépendances APT sans erreur.
+- [ ] Image ISO créée.
+- [ ] Empreinte SHA-256 calculée et conservée.
+- [ ] Taille de l'image consignée.
+
+## B. Machine virtuelle
+
+- [ ] L'ISO démarre en BIOS/UEFI virtuel selon les scénarios.
+- [ ] Le système atteint l'écran de connexion.
+- [ ] La session XFCE démarre.
+- [ ] Clavier et souris fonctionnent.
+- [ ] Réseau virtuel fonctionnel.
+- [ ] Audio virtuel fonctionnel.
+- [ ] Arrêt et redémarrage corrects.
+- [ ] Aucun accès à un disque hôte n'est demandé.
+
+## C. Matériel cible — uniquement après validation en VM
+
+- [ ] Identifier précisément CPU, GPU, Wi-Fi, Bluetooth et contrôleurs.
+- [ ] Confirmer le pilote Intel i915 et le rendu Mesa.
+- [ ] Vérifier l'accélération matérielle et Vulkan si disponible.
+- [ ] Tester Wi-Fi et Bluetooth.
+- [ ] Tester haut-parleurs, casque, microphone et réglage du volume.
+- [ ] Vérifier pavé tactile et gestes disponibles.
+- [ ] Vérifier webcam, USB, veille et reprise.
+- [ ] Examiner températures et capteurs disponibles.
+- [ ] Vérifier la lisibilité sur la zone visible de l'écran.
+
+## D. Mesures
+
+Consigner :
+- mémoire utilisée après stabilisation ;
+- temps entre le démarrage et l'écran de connexion ;
+- espace occupé par l'ISO ;
+- périphériques non reconnus ;
+- erreurs des journaux système ;
+- comportement thermique et réactivité sur HDD si test matériel autorisé.
+
+## E. Règles de sécurité
+
+- Le prototype 0.1 est une session Live, pas un installateur.
+- Ne pas lancer d'installation sur le disque interne.
+- Ne pas modifier les partitions Windows.
+- Ne pas écrire sur les volumes NTFS de l'utilisateur.
+- Toute étape d'installation future devra avoir son propre plan de validation et une approbation explicite.
+
+## Rapport de test
+
+Pour chaque essai, noter la date, la version de l'ISO, l'environnement (VM ou matériel), le résultat (réussi/échoué/non testé), les étapes suivies et les journaux utiles expurgés de toute donnée personnelle.
