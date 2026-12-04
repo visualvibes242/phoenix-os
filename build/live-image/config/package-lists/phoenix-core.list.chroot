@@ -2,6 +2,7 @@
 # Minimal system, Live session and basic diagnostic/network tools.
 live-boot
 live-config
+live-config-systemd
 systemd-sysv
 sudo
 dbus
