@@ -51,6 +51,8 @@ La VM permet de vérifier le démarrage, XFCE et les fonctions logicielles de ba
 
 - La liste de paquets est un point de départ et doit être validée par une première compilation.
 - Les noms et disponibilités des firmwares peuvent évoluer selon Debian et les dépôts activés.
-- Aucun thème, outil Phoenix spécifique ni installateur personnalisé n'est encore implémenté.
+- L'identité visuelle ajoutée est provisoire : fond d'écran SVG et réglages XFCE de base uniquement.
+- L'ouverture automatique de session est réservée à l'image Live de test ; elle ne doit pas être reprise telle quelle dans un futur système installé.
+- Aucun menu, panneau, thème complet, outil Phoenix spécifique ni installateur personnalisé n'est encore implémenté.
 - Une compilation réussie ne signifie pas que le système est prêt à être installé.
 - Avant toute future installation ou expérimentation sur le portable, il faudra une procédure distincte de sauvegarde, d'inspection des partitions et de validation du dual boot.
