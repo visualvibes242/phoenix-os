@@ -34,5 +34,8 @@ Le dossier `config/includes.chroot/` ajoute quelques fichiers à l'image :
 - LightDM ouvre automatiquement la session Live `user` dans XFCE. Cette ouverture automatique est uniquement destinée au prototype Live.
 - Un fond d'écran SVG Phoenix est installé dans `/usr/share/backgrounds/phoenix-os/`.
 - Les profils utilisateurs créés depuis `/etc/skel` reçoivent les premiers réglages XFCE : fond d'écran, thème sombre Adwaita et icônes Adwaita.
+- Le fichier `xfce4-panel.xml` définit une première barre inférieure compacte : menu Phoenix, fenêtres ouvertes en icônes, zone de notification et horloge.
 
-Il s'agit d'une identité visuelle provisoire. La barre des tâches, le menu, les icônes Phoenix et les panneaux personnalisés ne sont pas encore développés. Les paramètres XFCE devront être confirmés sur une vraie session Live.
+Cette barre est une première base de travail, pas encore une reproduction complète de la barre Windows 11. Son positionnement, sa largeur, l'alignement visuel et le chargement de chaque plugin doivent être vérifiés dans une session Live réelle. La configuration utilise les plugins natifs du panneau XFCE.
+
+Il s'agit d'une identité visuelle provisoire. Le menu Phoenix dédié, les lanceurs épinglés, le centre de contrôle et les icônes Phoenix ne sont pas encore développés.
