@@ -1,0 +1,15 @@
+# XFCE desktop session
+xorg
+xfce4
+xfce4-terminal
+thunar
+thunar-volman
+tumbler
+gvfs
+gvfs-backends
+lightdm
+lightdm-gtk-greeter
+xfce4-notifyd
+xfce4-power-manager
+xfce4-screenshooter
+pavucontrol
