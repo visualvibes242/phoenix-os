@@ -12,7 +12,7 @@
 - [ ] Empreinte SHA-256 calculée et conservée.
 - [ ] Taille de l'image consignée.
 
-## B. Machine virtuelle
+## B. Machine virtuelle — bureau et menu
 
 - [ ] L'ISO démarre en BIOS/UEFI virtuel selon les scénarios.
 - [ ] Le système atteint l'écran de connexion.
@@ -30,23 +30,45 @@
 - [ ] Les fenêtres ouvertes apparaissent dans la liste des tâches sous forme d'icônes.
 - [ ] La zone de notification et l'horloge sont visibles et fonctionnelles.
 - [ ] La barre ne masque pas les fenêtres et reste utilisable à différentes résolutions.
-- [ ] Le clavier, la souris et le bureau restent utilisables après ouverture automatique.
+
+## C. Notifications
+
+- [ ] Vérifier que XFCE Notify Daemon démarre comme serveur D-Bus.
+- [ ] Envoyer une notification de test avec `notify-send`.
+- [ ] Vérifier la position, le thème, l'opacité et la durée d'affichage.
+- [ ] Vérifier que le plugin d'historique apparaît et ouvre le journal.
+- [ ] Vérifier le comportement avec plusieurs notifications et des textes longs.
+- [ ] Vérifier le comportement des notifications urgentes.
+- [ ] Vérifier l'absence de doublon entre plusieurs démons de notification.
+- [ ] Confirmer que la configuration par défaut ne révèle pas le contenu sur l'écran verrouillé.
+- [ ] Vérifier la fonction Ne pas déranger dans l'interface XFCE disponible.
+
+## D. Contrôles rapides — état futur, pas encore implémenté
+
+- [ ] Wi-Fi : état réel et changement via NetworkManager.
+- [ ] Bluetooth : état réel via BlueZ, si adaptateur présent.
+- [ ] Audio : volume et périphériques via PipeWire/WirePlumber.
+- [ ] Luminosité : contrôle seulement si interface matérielle disponible.
+- [ ] Game Mode : état et profil synchronisés avec le service Phoenix.
+- [ ] Profils d'alimentation : uniquement ceux pris en charge.
+- [ ] Navigation clavier, focus visible et annonces accessibles.
+- [ ] Erreurs de backend présentées sans blocage du bureau.
+
+## E. Machine virtuelle — comportement et stabilité
+
+- [ ] Vérifier les journaux XFCE et LightDM.
+- [ ] Vérifier l'absence de plugins manquants dans la barre.
+- [ ] Vérifier que la configuration de /etc/skel est bien appliquée au compte Live.
+- [ ] Vérifier que les fichiers Whisker et Notifyd sont bien chargés.
+- [ ] Vérifier le comportement après fermeture puis réouverture de session.
+- [ ] Vérifier le comportement avec une résolution 1366×768.
 - [ ] Clavier et souris fonctionnent.
 - [ ] Réseau virtuel fonctionnel.
 - [ ] Audio virtuel fonctionnel.
 - [ ] Arrêt et redémarrage corrects.
 - [ ] Aucun accès à un disque hôte n'est demandé.
 
-## C. Machine virtuelle — comportement et stabilité
-
-- [ ] Vérifier les journaux XFCE et LightDM.
-- [ ] Vérifier l'absence de plugins manquants dans la barre.
-- [ ] Vérifier que la configuration de /etc/skel est bien appliquée au compte Live.
-- [ ] Vérifier que le fichier de configuration Whisker est bien chargé.
-- [ ] Vérifier le comportement après fermeture puis réouverture de session.
-- [ ] Vérifier le comportement avec une résolution 1366×768.
-
-## D. Matériel cible — uniquement après validation en VM
+## F. Matériel cible — uniquement après validation en VM
 
 - [ ] Identifier précisément CPU, GPU, Wi-Fi, Bluetooth et contrôleurs.
 - [ ] Confirmer le pilote Intel i915 et le rendu Mesa.
@@ -58,17 +80,11 @@
 - [ ] Examiner températures et capteurs disponibles.
 - [ ] Vérifier la lisibilité sur la zone visible de l'écran.
 
-## E. Mesures
+## G. Mesures
 
-Consigner :
-- mémoire utilisée après stabilisation ;
-- temps entre le démarrage et l'écran de connexion ;
-- espace occupé par l'ISO ;
-- périphériques non reconnus ;
-- erreurs des journaux système ;
-- comportement thermique et réactivité sur HDD si test matériel autorisé.
+Consigner mémoire au repos, temps de démarrage, taille ISO, périphériques non reconnus, erreurs système et comportement thermique.
 
-## F. Règles de sécurité
+## H. Règles de sécurité
 
 - Le prototype 0.1 est une session Live, pas un installateur.
 - Ne pas lancer d'installation sur le disque interne.
