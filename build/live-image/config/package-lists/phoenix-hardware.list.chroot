@@ -7,8 +7,10 @@ firmware-iwlwifi
 mesa-utils
 mesa-vulkan-drivers
 intel-media-va-driver
+bluez
 pipewire
 pipewire-audio
 pipewire-pulse
 pipewire-alsa
 wireplumber
+pulseaudio-utils
