@@ -53,18 +53,16 @@
 - [ ] Le bouton des paramètres ouvre `xfce4-notifyd-config`.
 - [ ] Le bouton Refresh status actualise les cartes.
 - [ ] NetworkManager renvoie un état global et l'état de la radio Wi-Fi.
-- [ ] L'état Wi-Fi logiciel et matériel est affiché.
 - [ ] BlueZ énumère zéro, un ou plusieurs adaptateurs sans planter en l'absence de matériel.
 - [ ] L'état Powered de chaque adaptateur Bluetooth est correctement interprété.
-- [ ] `pactl info` identifie le serveur audio PipeWire/PulseAudio compatible.
-- [ ] La sortie audio par défaut est affichée ou signalée indisponible.
+- [ ] L'état audio est affiché, ou une indisponibilité est expliquée sans planter.
 - [ ] Une absence de service ou un délai dépassé produit un message d'erreur compréhensible.
 
 ## E. Contrôles rapides — Wi-Fi et Bluetooth
 
 - [ ] Chaque demande de changement affiche une confirmation claire avant l'action.
 - [ ] Annuler la confirmation ne modifie aucun état système.
-- [ ] Wi-Fi : l'activation/désactivation passe par la propriété NetworkManager `WirelessEnabled`.
+- [ ] Wi-Fi : activation/désactivation via NetworkManager.
 - [ ] Wi-Fi : une radio bloquée matériellement ne peut pas être activée par l'application.
 - [ ] Wi-Fi : une connexion active est interrompue proprement si l'utilisateur confirme la désactivation.
 - [ ] Bluetooth : l'action cible le chemin D-Bus de l'adaptateur choisi (premier adaptateur dans ce prototype).
@@ -73,20 +71,35 @@
 - [ ] Absence de service, délai dépassé ou erreur D-Bus affiché sans planter l'application.
 - [ ] Après une demande acceptée, l'interface relit l'état réel au lieu de supposer que le matériel a déjà changé.
 - [ ] Vérifier qu'aucun appel `sudo`, shell ou helper privilégié n'est lancé.
-- [ ] Vérifier que les autres adaptateurs ne sont pas modifiés par erreur lorsqu'il y en a plusieurs.
 
-## F. Contrôles rapides — fonctions futures
+## F. Contrôles audio
+
+- [ ] Le backend détecte le serveur audio PulseAudio-compatible fourni par PipeWire.
+- [ ] Les sorties physiques sont listées et la sortie par défaut est sélectionnée.
+- [ ] Le changement de sortie sélectionne le périphérique attendu.
+- [ ] Le volume de sortie et le mute changent sans privilèges élevés.
+- [ ] Les entrées physiques sont listées sans inclure les sources monitor comme microphones.
+- [ ] Le changement d'entrée sélectionne le microphone attendu.
+- [ ] Le gain et le mute du microphone fonctionnent.
+- [ ] Les flux audio d'applications actives apparaissent dans la liste.
+- [ ] Le volume et le mute d'une application n'affectent pas les autres flux.
+- [ ] Un flux qui disparaît pendant l'action produit une erreur propre.
+- [ ] Les valeurs de volume restent dans la plage 0–100%.
+- [ ] L'absence de serveur audio, de pactl ou de périphérique n'empêche pas le Control Center de démarrer.
+- [ ] Les commandes audio n'utilisent ni sudo, ni shell, ni service privilégié.
+
+## G. Contrôles rapides — fonctions futures
 
 - [ ] Wi-Fi : scan, sélection et connexion aux réseaux enregistrés.
 - [ ] Bluetooth : sélection parmi plusieurs adaptateurs, appairage et gestion des appareils.
-- [ ] Audio : volume et périphériques via PipeWire/WirePlumber.
+- [ ] Audio : profils, balance, effets et routage avancé.
 - [ ] Luminosité : contrôle seulement si interface matérielle disponible.
 - [ ] Game Mode : état et profil synchronisés avec le service Phoenix.
 - [ ] Profils d'alimentation : uniquement ceux pris en charge.
 - [ ] Navigation clavier, focus visible et annonces accessibles.
 - [ ] Erreurs de backend présentées sans blocage du bureau.
 
-## G. Machine virtuelle — comportement et stabilité
+## H. Machine virtuelle — comportement et stabilité
 
 - [ ] Vérifier les journaux XFCE et LightDM.
 - [ ] Vérifier l'absence de plugins manquants dans la barre.
@@ -100,7 +113,7 @@
 - [ ] Arrêt et redémarrage corrects.
 - [ ] Aucun accès à un disque hôte n'est demandé.
 
-## H. Matériel cible — uniquement après validation en VM
+## I. Matériel cible — uniquement après validation en VM
 
 - [ ] Identifier précisément CPU, GPU, Wi-Fi, Bluetooth et contrôleurs.
 - [ ] Confirmer le pilote Intel i915 et le rendu Mesa.
@@ -112,11 +125,11 @@
 - [ ] Examiner températures et capteurs disponibles.
 - [ ] Vérifier la lisibilité sur la zone visible de l'écran.
 
-## I. Mesures
+## J. Mesures
 
 Consigner mémoire au repos, temps de démarrage, taille ISO, périphériques non reconnus, erreurs système et comportement thermique.
 
-## J. Règles de sécurité
+## K. Règles de sécurité
 
 - Le prototype 0.1 est une session Live, pas un installateur.
 - Ne pas lancer d'installation sur le disque interne.
