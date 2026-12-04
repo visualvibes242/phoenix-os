@@ -11,25 +11,31 @@ GTK4 application prototype for Phoenix OS.
 - **Wi-Fi:** an explicit confirmation precedes a request to toggle NetworkManager's Wi-Fi radio.
 - **BlueZ:** enumerates Bluetooth adapters and reads their power state over the system D-Bus.
 - **Bluetooth:** an explicit confirmation precedes a request to toggle the first detected adapter.
-- **PipeWire:** reads the PulseAudio-compatible server name and default output through `pactl`.
+- **Audio output:** reads available sinks, default output, volume and mute state; supports output selection, volume and mute.
+- **Microphone:** reads physical input sources and default input; supports input selection, input gain and mute.
+- **Per-application audio:** reads active playback streams and supports individual stream volume and mute.
+- Audio state and commands use the current user's PulseAudio-compatible `pactl` interface, normally provided by PipeWire's PulseAudio compatibility service.
 
 ## Safety boundaries
 
 - Read operations are unprivileged and bounded by a short timeout.
 - Radio changes use the native NetworkManager and BlueZ D-Bus APIs as the logged-in user.
-- The application never invokes `sudo`, a shell, or a custom privileged helper.
-- System PolicyKit rules and service policy decide whether a change is authorized. Authorization failures are displayed to the user; Phoenix does not attempt to bypass them.
+- Audio changes use `pactl` as the logged-in user; no root access or shell is used.
+- All subprocess calls use argument arrays, never shell command strings.
+- Volume values are clamped to 0–100%.
+- Before changing a device default or application stream, the backend checks that the selected name or stream ID still exists.
+- Audio controls affect only the current user session. They do not change system-wide permissions or install services.
+- System PolicyKit rules and service policy decide whether radio changes are authorized. Authorization failures are displayed; Phoenix does not attempt to bypass them.
 - Wi-Fi hardware blocks are checked before requesting Wi-Fi activation.
 - Bluetooth changes target one explicitly identified adapter (currently the first detected adapter).
-- Each state-changing action requires a confirmation dialog.
-- Audio, brightness and power controls remain read-only or unimplemented.
+- Wi-Fi and Bluetooth state changes require a confirmation dialog.
 
 ## Not implemented yet
 
 - Notification history retrieval, grouping, clearing and Do Not Disturb policy.
 - Wi-Fi network scanning, connection selection and saved-network management.
 - Choosing among multiple Bluetooth adapters or managing pairings/devices.
-- Volume changes, output switching and microphone controls.
+- Audio profiles, per-channel balance, equalizer, effects, audio routing and advanced PipeWire graph editing.
 - Brightness, Game Mode and power-profile integration.
 - Side-panel behavior, global shortcut and XFCE panel integration.
 - A Phoenix privileged D-Bus service; no such service should be added until a concrete privileged use case and threat model are reviewed.
@@ -46,4 +52,4 @@ From the repository root:
 python3 applications/phoenix-control-center/main.py
 ```
 
-The code and D-Bus integrations have not yet been exercised in a built ISO. Runtime behavior, GTK dialog compatibility, authorization behavior and adapter selection must be verified in the VM before relying on these controls.
+The code and D-Bus/audio integrations have not yet been exercised in a built ISO. Runtime behavior, pactl JSON support, GTK widget compatibility, device switching and audio stream behavior must be verified in the VM before relying on these controls.
