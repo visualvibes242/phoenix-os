@@ -1,6 +1,7 @@
 # Graphics, firmware and audio support for the first hardware prototype
 # Firmware selection must be refined after inspecting the target hardware.
 firmware-linux
+firmware-intel-graphics
 firmware-misc-nonfree
 firmware-iwlwifi
 mesa-utils
