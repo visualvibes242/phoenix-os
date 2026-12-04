@@ -1,5 +1,7 @@
 # XFCE desktop session and basic desktop integration.
 xorg
+adwaita-gtk-theme
+adwaita-icon-theme
 xfce4
 xfce4-terminal
 thunar
