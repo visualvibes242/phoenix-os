@@ -16,7 +16,10 @@
 
 - [ ] L'ISO démarre en BIOS/UEFI virtuel selon les scénarios.
 - [ ] Le système atteint l'écran de connexion.
-- [ ] La session XFCE démarre.
+- [ ] La session XFCE démarre automatiquement dans le compte Live.
+- [ ] Le fond d'écran Phoenix s'affiche correctement.
+- [ ] Le thème sombre et les icônes Adwaita sont chargés.
+- [ ] Le clavier, la souris et le bureau restent utilisables après ouverture automatique.
 - [ ] Clavier et souris fonctionnent.
 - [ ] Réseau virtuel fonctionnel.
 - [ ] Audio virtuel fonctionnel.
