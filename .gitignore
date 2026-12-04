@@ -37,3 +37,12 @@ Thumbs.db
 htmlcov/
 .tmp/
 .cache/
+
+# Generated Debian Live Build artifacts
+/build/live-image/*.iso
+/build/live-image/*.img
+/build/live-image/*.log
+/build/live-image/.build/
+/build/live-image/cache/
+/build/live-image/chroot/
+/build/live-image/binary/
