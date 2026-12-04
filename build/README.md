@@ -45,8 +45,10 @@ La VM permet de vérifier le démarrage, XFCE et les fonctions logicielles de ba
 - Les listes de paquets et firmwares doivent être validés par une première compilation.
 - L'identité visuelle comprend un fond d'écran SVG, des réglages XFCE, une barre native et le menu Whisker.
 - XFCE Notify Daemon est inclus ; ses préférences initiales et son plugin d'historique sont configurés, mais doivent être vérifiés sur l'ISO.
-- Une première fenêtre GTK4 Phoenix Control Center est intégrée au profil Live, avec les onglets Notifications et Quick Controls. Son interface est provisoire ; les intégrations système et le panneau coulissant restent à développer.
-- Les dépendances GTK4/PyGObject sont ajoutées à la liste de paquets.
+- Phoenix Control Center est intégré au profil Live en GTK4 avec les onglets Notifications et Quick Controls.
+- Les premières lectures système sont en lecture seule : NetworkManager et BlueZ via D-Bus, PipeWire via son interface PulseAudio compatible et `pactl`.
+- Les paquets `python3-gi`, `gir1.2-gtk-4.0`, `bluez` et `pulseaudio-utils` sont ajoutés aux listes.
+- Les commandes qui changent l'état système, le panneau coulissant et les raccourcis globaux restent à développer.
 - L'ouverture automatique de session est réservée à l'image Live de test.
 - Une compilation réussie ne signifie pas que le système est prêt à être installé.
 - Avant toute future installation sur le portable, il faudra une procédure distincte de sauvegarde, d'inspection des partitions et de validation du dual boot.
