@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Phoenix Control Center: GTK4 interface with read-only system status."""
+"""Phoenix Control Center: GTK4 interface for notifications and system controls."""
 import gi
 
 gi.require_version("Gtk", "4.0")
@@ -28,11 +28,16 @@ class PhoenixControlCenter(Gtk.Application):
             flags=Gio.ApplicationFlags.DEFAULT_FLAGS,
         )
         self.status_labels = {}
+        self.action_buttons = {}
+        self.window = None
+        self.network_data = {}
+        self.bluetooth_adapters = []
 
     def do_activate(self):
         window = Gtk.ApplicationWindow(application=self)
+        self.window = window
         window.set_title("Phoenix Control Center")
-        window.set_default_size(760, 560)
+        window.set_default_size(760, 620)
 
         css = Gtk.CssProvider()
         css.load_from_data(PHOENIX_CSS.encode("utf-8"))
@@ -70,7 +75,11 @@ class PhoenixControlCenter(Gtk.Application):
         page.set_margin_bottom(22)
         page.set_margin_start(22)
         page.set_margin_end(22)
-        return page
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroll.set_child(page)
+        scroll.set_vexpand(True)
+        return scroll, page
 
     def _card(self, key, title, description, initial_status):
         card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
@@ -88,7 +97,7 @@ class PhoenixControlCenter(Gtk.Application):
         return card
 
     def _notifications_page(self):
-        page = self._page()
+        scroll, page = self._page()
         page.append(self._card(
             "notification-history", "Notification history",
             "The Phoenix notification timeline will appear here. "
@@ -106,10 +115,10 @@ class PhoenixControlCenter(Gtk.Application):
         button.add_css_class("suggested-action")
         button.connect("clicked", self._launch, ["xfce4-notifyd-config"])
         page.append(button)
-        return page
+        return scroll
 
     def _quick_controls_page(self):
-        page = self._page()
+        scroll, page = self._page()
         heading = Gtk.Label(label="Quick system controls", xalign=0)
         heading.add_css_class("title-label")
         page.append(heading)
@@ -124,11 +133,23 @@ class PhoenixControlCenter(Gtk.Application):
             "NetworkManager connection state and Wi-Fi radio status.",
             "Reading NetworkManager…",
         ))
+        wifi_button = Gtk.Button(label="Wi-Fi")
+        wifi_button.set_halign(Gtk.Align.START)
+        wifi_button.connect("clicked", self._request_wifi_toggle)
+        self.action_buttons["wifi"] = wifi_button
+        page.append(wifi_button)
+
         page.append(self._card(
             "bluetooth", "Bluetooth",
             "BlueZ adapter availability and power state.",
             "Reading BlueZ…",
         ))
+        bluetooth_button = Gtk.Button(label="Bluetooth")
+        bluetooth_button.set_halign(Gtk.Align.START)
+        bluetooth_button.connect("clicked", self._request_bluetooth_toggle)
+        self.action_buttons["bluetooth"] = bluetooth_button
+        page.append(bluetooth_button)
+
         page.append(self._card(
             "audio", "Sound",
             "PipeWire PulseAudio compatibility server and default output.",
@@ -140,14 +161,15 @@ class PhoenixControlCenter(Gtk.Application):
             "Hardware and power adapters not implemented",
         ))
         note = Gtk.Label(
-            label="This prototype reads system status only. It does not toggle "
-                  "radios, change audio settings or request administrator privileges.",
+            label="Wi-Fi and Bluetooth changes require your confirmation. "
+                  "The system may ask for authorization; Phoenix never uses sudo "
+                  "or a privileged shell for these actions.",
             wrap=True,
             xalign=0,
         )
         note.add_css_class("status")
         page.append(note)
-        return page
+        return scroll
 
     @staticmethod
     def _format_result(result, formatter):
@@ -157,24 +179,107 @@ class PhoenixControlCenter(Gtk.Application):
 
     def refresh_status(self):
         network = backend.read_network_status()
+        self.network_data = network
         self.status_labels["network"].set_text(self._format_result(
             network,
             lambda data: (
-                f"{data['state']} · Wi-Fi {data['wifi']} "
-                f"({data['wifi_hardware']})"
+                f"{data['state']} · Wi-Fi "
+                f"{'On' if data['wifi_enabled'] else 'Off'} · "
+                f"hardware {'available' if data['wifi_hardware'] else 'blocked'}"
             ),
         ))
+        self.action_buttons["wifi"].set_label(
+            "Turn Wi-Fi off" if network.get("ok") and network.get("wifi_enabled")
+            else "Turn Wi-Fi on"
+        )
+        self.action_buttons["wifi"].set_sensitive(
+            bool(network.get("ok") and (network.get("wifi_hardware") or network.get("wifi_enabled")))
+        )
 
         bluetooth = backend.read_bluetooth_status()
+        self.bluetooth_adapters = bluetooth.get("adapters", [])
         self.status_labels["bluetooth"].set_text(self._format_result(
             bluetooth, lambda data: data["summary"]
         ))
+        self.action_buttons["bluetooth"].set_sensitive(
+            bool(bluetooth.get("ok") and self.bluetooth_adapters)
+        )
+        if self.bluetooth_adapters:
+            first = self.bluetooth_adapters[0]
+            self.action_buttons["bluetooth"].set_label(
+                "Turn Bluetooth off" if first["powered"] else "Turn Bluetooth on"
+            )
+        else:
+            self.action_buttons["bluetooth"].set_label("Bluetooth unavailable")
 
         audio = backend.read_audio_status()
         self.status_labels["audio"].set_text(self._format_result(
-            audio,
-            lambda data: f"{data['server']} · Output: {data['sink']}",
+            audio, lambda data: f"{data['server']} · Output: {data['sink']}"
         ))
+
+    def _confirm(self, title, message, callback):
+        dialog = Gtk.MessageDialog(
+            transient_for=self.window,
+            modal=True,
+            message_type=Gtk.MessageType.QUESTION,
+            buttons=Gtk.ButtonsType.YES_NO,
+            text=title,
+        )
+        dialog.set_secondary_text(message)
+        dialog.connect("response", self._on_confirmation_response, callback)
+        dialog.present()
+
+    def _on_confirmation_response(self, dialog, response, callback):
+        dialog.destroy()
+        if response == Gtk.ResponseType.YES:
+            callback()
+
+    def _request_wifi_toggle(self, _button):
+        if not self.network_data.get("ok"):
+            return
+        target = not self.network_data.get("wifi_enabled", False)
+        action = "disable" if not target else "enable"
+        self._confirm(
+            f"{'Turn off' if not target else 'Turn on'} Wi-Fi?",
+            f"Phoenix will ask NetworkManager to {action} the Wi-Fi radio. "
+            "Your current wireless connection may be interrupted.",
+            lambda: self._apply_wifi_toggle(target),
+        )
+
+    def _apply_wifi_toggle(self, enabled):
+        result = backend.set_wifi_enabled(enabled)
+        if not result.get("ok"):
+            self._show_error("Wi-Fi could not be changed", result.get("error", "Unknown error"))
+        self.refresh_status()
+
+    def _request_bluetooth_toggle(self, _button):
+        if not self.bluetooth_adapters:
+            return
+        adapter = self.bluetooth_adapters[0]
+        target = not adapter["powered"]
+        self._confirm(
+            f"{'Turn on' if target else 'Turn off'} Bluetooth?",
+            f"Change Bluetooth power for adapter {adapter.get('alias') or adapter.get('address') or adapter['path']}?",
+            lambda: self._apply_bluetooth_toggle(adapter["path"], target),
+        )
+
+    def _apply_bluetooth_toggle(self, adapter_path, enabled):
+        result = backend.set_bluetooth_enabled(adapter_path, enabled)
+        if not result.get("ok"):
+            self._show_error("Bluetooth could not be changed", result.get("error", "Unknown error"))
+        self.refresh_status()
+
+    def _show_error(self, title, message):
+        dialog = Gtk.MessageDialog(
+            transient_for=self.window,
+            modal=True,
+            message_type=Gtk.MessageType.ERROR,
+            buttons=Gtk.ButtonsType.CLOSE,
+            text=title,
+        )
+        dialog.set_secondary_text(message)
+        dialog.connect("response", lambda current, _response: current.destroy())
+        dialog.present()
 
     @staticmethod
     def _launch(_button, argv):
