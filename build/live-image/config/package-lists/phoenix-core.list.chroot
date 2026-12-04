@@ -7,7 +7,7 @@ sudo
 dbus
 dbus-x11
 polkitd
-policykit-1-gnome
+mate-polkit
 network-manager
 network-manager-gnome
 openssh-client
