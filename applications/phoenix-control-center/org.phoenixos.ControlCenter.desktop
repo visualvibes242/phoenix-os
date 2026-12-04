@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Phoenix Control Center
+Comment=Notifications and quick system controls
+Exec=phoenix-control-center
+Icon=preferences-system
+Terminal=false
+Categories=Settings;System;
+StartupNotify=true
