@@ -31,7 +31,7 @@
 - [ ] La zone de notification et l'horloge sont visibles et fonctionnelles.
 - [ ] La barre ne masque pas les fenêtres et reste utilisable à différentes résolutions.
 
-## C. Notifications
+## C. Notifications XFCE
 
 - [ ] Vérifier que XFCE Notify Daemon démarre comme serveur D-Bus.
 - [ ] Envoyer une notification de test avec `notify-send`.
@@ -43,7 +43,18 @@
 - [ ] Confirmer que la configuration par défaut ne révèle pas le contenu sur l'écran verrouillé.
 - [ ] Vérifier la fonction Ne pas déranger dans l'interface XFCE disponible.
 
-## D. Contrôles rapides — état futur, pas encore implémenté
+## D. Phoenix Control Center — nouvelle interface prototype
+
+- [ ] L'application apparaît dans le menu sous « Phoenix Control Center ».
+- [ ] L'application démarre sans erreur GTK/PyGObject.
+- [ ] Les onglets Notifications et Quick Controls sont accessibles.
+- [ ] La palette Phoenix et les cartes restent lisibles en 1366×768.
+- [ ] Le bouton des paramètres ouvre `xfce4-notifyd-config`.
+- [ ] L'application reste utilisable si le service de notifications n'est pas disponible.
+- [ ] Aucun contrôle non connecté ne semble activable ou ne modifie l'état système.
+- [ ] Vérifier les messages d'erreur si l'outil de paramètres est absent.
+
+## E. Contrôles rapides — état futur, pas encore implémenté
 
 - [ ] Wi-Fi : état réel et changement via NetworkManager.
 - [ ] Bluetooth : état réel via BlueZ, si adaptateur présent.
@@ -54,7 +65,7 @@
 - [ ] Navigation clavier, focus visible et annonces accessibles.
 - [ ] Erreurs de backend présentées sans blocage du bureau.
 
-## E. Machine virtuelle — comportement et stabilité
+## F. Machine virtuelle — comportement et stabilité
 
 - [ ] Vérifier les journaux XFCE et LightDM.
 - [ ] Vérifier l'absence de plugins manquants dans la barre.
@@ -68,7 +79,7 @@
 - [ ] Arrêt et redémarrage corrects.
 - [ ] Aucun accès à un disque hôte n'est demandé.
 
-## F. Matériel cible — uniquement après validation en VM
+## G. Matériel cible — uniquement après validation en VM
 
 - [ ] Identifier précisément CPU, GPU, Wi-Fi, Bluetooth et contrôleurs.
 - [ ] Confirmer le pilote Intel i915 et le rendu Mesa.
@@ -80,11 +91,11 @@
 - [ ] Examiner températures et capteurs disponibles.
 - [ ] Vérifier la lisibilité sur la zone visible de l'écran.
 
-## G. Mesures
+## H. Mesures
 
 Consigner mémoire au repos, temps de démarrage, taille ISO, périphériques non reconnus, erreurs système et comportement thermique.
 
-## H. Règles de sécurité
+## I. Règles de sécurité
 
 - Le prototype 0.1 est une session Live, pas un installateur.
 - Ne pas lancer d'installation sur le disque interne.
