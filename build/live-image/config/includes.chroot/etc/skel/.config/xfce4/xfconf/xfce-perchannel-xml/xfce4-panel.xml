@@ -20,6 +20,7 @@
         <value type="int" value="2"/>
         <value type="int" value="3"/>
         <value type="int" value="4"/>
+        <value type="int" value="5"/>
       </property>
     </property>
   </property>
@@ -51,5 +52,6 @@
       <property name="tooltip-format" type="string" value="%A %d %B %Y"/>
       <property name="show-frame" type="bool" value="false"/>
     </property>
+    <property name="plugin-5" type="string" value="notification-plugin"/>
   </property>
 </channel>
