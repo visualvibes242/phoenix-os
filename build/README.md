@@ -1,49 +1,56 @@
 # Construction de Phoenix OS
 
-Ce dossier contient les recettes de construction de l'image Phoenix OS.
+Ce dossier contient la recette de construction de la première image Phoenix OS.
 
 ## Premier objectif : image Live de développement
 
-Le premier jalon est une image Live x86_64 basée sur Debian 13 « Trixie », avec XFCE et les services essentiels. Elle sert uniquement à tester le démarrage, le matériel et la session graphique. Elle n'installe rien sur le disque interne.
+Le premier jalon est une image Live x86_64 basée sur Debian 13 « Trixie », avec XFCE et les services essentiels. Elle sert à tester le démarrage, la session graphique et le matériel. **L'installateur est désactivé** : cette image ne doit pas proposer d'installation sur le disque interne.
 
-La configuration Live Build se trouve dans `live-image/`.
+La configuration Live Build se trouve dans `live-image/`. Le script d'automatisation est `scripts/build-live-iso.sh`.
 
 ## Environnement de construction
 
-Utiliser de préférence une machine Linux Debian 13 amd64 dédiée ou une machine virtuelle. Ne pas construire l'image sur le portable cible tant que son stockage et son état ne sont pas vérifiés.
+Utiliser une machine Debian 13 Trixie amd64, physique ou virtuelle. Une connexion Internet et plusieurs gigaoctets d'espace libre sont nécessaires pour télécharger les paquets et générer l'image. Ne pas utiliser le portable cible comme machine de compilation tant que son stockage et son état ne sont pas vérifiés.
 
-Paquets hôte nécessaires :
+Installer les outils nécessaires :
 
 ```bash
 sudo apt update
 sudo apt install live-build debootstrap squashfs-tools xorriso
 ```
 
-## Construire
+## Construire l'ISO
 
 Depuis la racine du dépôt :
 
 ```bash
-cd build/live-image
-lb config --distribution trixie --architectures amd64 --binary-images iso-hybrid --archive-areas "main contrib non-free-firmware" --debian-installer false
-sudo lb build
+chmod +x scripts/build-live-iso.sh
+./scripts/build-live-iso.sh
 ```
 
-Le résultat attendu est une image ISO dans le répertoire de build. Le nom exact dépend de la configuration Live Build.
+Le script :
+1. vérifie qu'il tourne sur Debian 13 Trixie amd64 ;
+2. vérifie la présence des outils de construction ;
+3. configure Debian Live Build ;
+4. lance la construction de l'image ;
+5. affiche le nom et la taille de l'ISO générée.
 
-## Tester avant toute installation
+Il demande les droits administrateur via `sudo`. Il ne lance aucune installation sur un disque et ne modifie aucune partition. Il ne fait pas non plus de mise à niveau du système hôte.
 
-1. Vérifier le fichier ISO et son empreinte.
-2. Démarrer l'image dans QEMU/KVM.
-3. Tester le menu de démarrage et la session XFCE.
-4. Vérifier réseau, audio, affichage et arrêt/redémarrage.
-5. Tester ensuite sur une clé USB de test, en choisissant explicitement le démarrage USB dans le menu firmware.
+## Tester dans VirtualBox
 
-**Ne pas lancer d'installation sur le disque interne.** Le premier prototype est une session Live uniquement. La prise en charge de l'installateur et du dual boot sera étudiée dans un jalon distinct, avec une procédure de sauvegarde et de validation des partitions.
+1. Créer une machine virtuelle Debian (64 bits).
+2. Pour le premier essai, allouer environ 2 processeurs et 2 à 3 Go de RAM, sans dépasser la mémoire disponible sur l'hôte.
+3. Créer un disque virtuel de 20 à 30 Go, à allocation dynamique ; il ne sera pas utilisé pour installer Phoenix pendant le test Live.
+4. Attacher le fichier ISO au lecteur optique virtuel.
+5. Démarrer sur l'ISO et choisir la session Live. **Ne pas lancer d'installation.**
 
-## Limites
+La VM permet de vérifier le démarrage, XFCE et les fonctions logicielles de base. Elle ne valide pas complètement l'accélération Intel UHD, le Wi-Fi physique, le pavé tactile, l'écran endommagé ou les températures du portable.
 
-- Cette configuration est un point de départ, pas une image validée.
-- La liste de paquets devra être testée sur Debian 13.
-- Les firmwares exacts dépendront du matériel détecté.
-- Aucun thème ou service Phoenix spécifique n'est encore implémenté.
+## Limites et validation
+
+- La liste de paquets est un point de départ et doit être validée par une première compilation.
+- Les noms et disponibilités des firmwares peuvent évoluer selon Debian et les dépôts activés.
+- Aucun thème, outil Phoenix spécifique ni installateur personnalisé n'est encore implémenté.
+- Une compilation réussie ne signifie pas que le système est prêt à être installé.
+- Avant toute future installation ou expérimentation sur le portable, il faudra une procédure distincte de sauvegarde, d'inspection des partitions et de validation du dual boot.
