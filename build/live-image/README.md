@@ -34,8 +34,11 @@ Le dossier `config/includes.chroot/` ajoute quelques fichiers à l'image :
 - LightDM ouvre automatiquement la session Live `user` dans XFCE. Cette ouverture automatique est uniquement destinée au prototype Live.
 - Un fond d'écran SVG Phoenix est installé dans `/usr/share/backgrounds/phoenix-os/`.
 - Les profils utilisateurs créés depuis `/etc/skel` reçoivent les premiers réglages XFCE : fond d'écran, thème sombre Adwaita et icônes Adwaita.
-- Le fichier `xfce4-panel.xml` définit une première barre inférieure compacte : menu Phoenix, fenêtres ouvertes en icônes, zone de notification et horloge.
+- Le fichier `xfce4-panel.xml` définit une première barre inférieure compacte : menu Whisker Phoenix, fenêtres ouvertes en icônes, zone de notification et horloge.
+- Le fichier `panel/whiskermenu-1.rc` configure le menu : favoris initiaux, recherche intégrée, catégories, paramètres, verrouillage et déconnexion.
 
-Cette barre est une première base de travail, pas encore une reproduction complète de la barre Windows 11. Son positionnement, sa largeur, l'alignement visuel et le chargement de chaque plugin doivent être vérifiés dans une session Live réelle. La configuration utilise les plugins natifs du panneau XFCE.
+Whisker Menu est fourni par le paquet Debian `xfce4-whiskermenu-plugin`. Les favoris initiaux pointent vers le gestionnaire de fichiers, le terminal et le gestionnaire de paramètres XFCE.
 
-Il s'agit d'une identité visuelle provisoire. Le menu Phoenix dédié, les lanceurs épinglés, le centre de contrôle et les icônes Phoenix ne sont pas encore développés.
+Cette barre et ce menu sont des bases de travail, pas encore une reproduction complète de l'interface Phoenix souhaitée. Le positionnement, les favoris, les commandes et le chargement des plugins doivent être vérifiés dans une session Live réelle.
+
+Le menu Phoenix dédié, la recherche globale de fichiers et paramètres, le centre de contrôle et les icônes Phoenix ne sont pas encore développés.
