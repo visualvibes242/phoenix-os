@@ -45,7 +45,7 @@ lb config \
   --distribution trixie \
   --architectures amd64 \
   --binary-images iso-hybrid \
-  --archive-areas "main contrib non-free non-free-firmware" \
+  --archive-areas "main contrib non-free-firmware" \
   --debian-installer false
 
 printf '\nConfiguration terminée. Lancement de la construction...\n'
