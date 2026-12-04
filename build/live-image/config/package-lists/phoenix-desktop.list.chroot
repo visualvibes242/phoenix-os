@@ -16,3 +16,6 @@ xfce4-notifyd
 xfce4-power-manager
 xfce4-screenshooter
 pavucontrol
+# Phoenix Control Center GTK4 prototype.
+python3-gi
+gir1.2-gtk-4.0
