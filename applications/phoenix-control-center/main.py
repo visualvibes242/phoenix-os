@@ -8,7 +8,7 @@ flows are implemented and tested.
 import gi
 
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gio, Gtk
+from gi.repository import Gio, GLib, Gtk
 
 
 PHOENIX_CSS = """
@@ -53,10 +53,8 @@ class PhoenixControlCenter(Gtk.Application):
         tabs.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
         tabs.set_transition_duration(150)
 
-        notifications = self._notifications_page()
-        quick_controls = self._quick_controls_page()
-        tabs.add_titled(notifications, "notifications", "Notifications")
-        tabs.add_titled(quick_controls, "quick-controls", "Quick Controls")
+        tabs.add_titled(self._notifications_page(), "notifications", "Notifications")
+        tabs.add_titled(self._quick_controls_page(), "quick-controls", "Quick Controls")
 
         switcher = Gtk.StackSwitcher()
         switcher.set_stack(tabs)
@@ -77,7 +75,7 @@ class PhoenixControlCenter(Gtk.Application):
         page.set_margin_end(22)
         return page
 
-    def _card(self, title, description, status="Backend not connected"):
+    def _card(self, title, description, status):
         card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         card.add_css_class("card")
         heading = Gtk.Label(label=title, xalign=0)
@@ -114,11 +112,9 @@ class PhoenixControlCenter(Gtk.Application):
 
     def _quick_controls_page(self):
         page = self._page()
-        page.append(Gtk.Label(
-            label="Quick system controls",
-            xalign=0,
-            css_classes=["title-label"],
-        ))
+        heading = Gtk.Label(label="Quick system controls", xalign=0)
+        heading.add_css_class("title-label")
+        page.append(heading)
         page.append(self._card(
             "Network", "Wi-Fi, Ethernet, saved networks, DNS and VPN.",
             "NetworkManager adapter pending",
@@ -149,10 +145,9 @@ class PhoenixControlCenter(Gtk.Application):
     def _launch(_button, argv):
         try:
             Gio.Subprocess.new(argv, Gio.SubprocessFlags.NONE)
-        except GLib.Error:
-            pass
+        except GLib.Error as error:
+            print(f"Unable to launch settings: {error}")
 
 
 if __name__ == "__main__":
-    from gi.repository import GLib
     PhoenixControlCenter().run()
