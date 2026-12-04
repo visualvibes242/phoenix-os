@@ -1,14 +1,11 @@
 #!/usr/bin/env python3
-"""Phoenix Control Center: initial GTK4 interface prototype.
-
-Backend integrations are intentionally not implemented yet. Controls that could
-change system state remain disabled until their adapters and authorization
-flows are implemented and tested.
-"""
+"""Phoenix Control Center: GTK4 interface with read-only system status."""
 import gi
 
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gio, GLib, Gtk
+
+import backend
 
 
 PHOENIX_CSS = """
@@ -30,6 +27,7 @@ class PhoenixControlCenter(Gtk.Application):
             application_id="org.phoenixos.ControlCenter",
             flags=Gio.ApplicationFlags.DEFAULT_FLAGS,
         )
+        self.status_labels = {}
 
     def do_activate(self):
         window = Gtk.ApplicationWindow(application=self)
@@ -52,7 +50,6 @@ class PhoenixControlCenter(Gtk.Application):
         tabs = Gtk.Stack()
         tabs.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
         tabs.set_transition_duration(150)
-
         tabs.add_titled(self._notifications_page(), "notifications", "Notifications")
         tabs.add_titled(self._quick_controls_page(), "quick-controls", "Quick Controls")
 
@@ -61,11 +58,11 @@ class PhoenixControlCenter(Gtk.Application):
         switcher.set_halign(Gtk.Align.CENTER)
         switcher.set_margin_top(12)
         switcher.set_margin_bottom(12)
-
         root.append(switcher)
         root.append(tabs)
         window.set_child(root)
         window.present()
+        self.refresh_status()
 
     def _page(self):
         page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
@@ -75,15 +72,16 @@ class PhoenixControlCenter(Gtk.Application):
         page.set_margin_end(22)
         return page
 
-    def _card(self, title, description, status):
+    def _card(self, key, title, description, initial_status):
         card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         card.add_css_class("card")
         heading = Gtk.Label(label=title, xalign=0)
         heading.add_css_class("card-title")
         body = Gtk.Label(label=description, xalign=0, wrap=True)
         body.add_css_class("subtitle")
-        state = Gtk.Label(label=status, xalign=0)
+        state = Gtk.Label(label=initial_status, xalign=0, wrap=True)
         state.add_css_class("status")
+        self.status_labels[key] = state
         card.append(heading)
         card.append(body)
         card.append(state)
@@ -92,13 +90,13 @@ class PhoenixControlCenter(Gtk.Application):
     def _notifications_page(self):
         page = self._page()
         page.append(self._card(
-            "Notification history",
+            "notification-history", "Notification history",
             "The Phoenix notification timeline will appear here. "
             "The XFCE notification daemon is configured separately in this prototype.",
             "History integration pending",
         ))
         page.append(self._card(
-            "Do not disturb",
+            "do-not-disturb", "Do not disturb",
             "Per-application permissions, quiet hours and lock-screen privacy "
             "will be managed here.",
             "Notification policy integration pending",
@@ -115,31 +113,68 @@ class PhoenixControlCenter(Gtk.Application):
         heading = Gtk.Label(label="Quick system controls", xalign=0)
         heading.add_css_class("title-label")
         page.append(heading)
+
+        refresh = Gtk.Button(label="Refresh status")
+        refresh.set_halign(Gtk.Align.START)
+        refresh.connect("clicked", lambda _button: self.refresh_status())
+        page.append(refresh)
+
         page.append(self._card(
-            "Network", "Wi-Fi, Ethernet, saved networks, DNS and VPN.",
-            "NetworkManager adapter pending",
+            "network", "Network",
+            "NetworkManager connection state and Wi-Fi radio status.",
+            "Reading NetworkManager…",
         ))
         page.append(self._card(
-            "Bluetooth", "Bluetooth radio and paired devices.",
-            "BlueZ adapter pending",
+            "bluetooth", "Bluetooth",
+            "BlueZ adapter availability and power state.",
+            "Reading BlueZ…",
         ))
         page.append(self._card(
-            "Sound", "Output device, volume, microphone and per-app audio.",
-            "PipeWire adapter pending",
+            "audio", "Sound",
+            "PipeWire PulseAudio compatibility server and default output.",
+            "Reading audio server…",
         ))
         page.append(self._card(
-            "Display & performance", "Brightness, Game Mode and power profile.",
-            "Hardware and power adapters pending",
+            "display", "Display & performance",
+            "Brightness, Game Mode and power profile.",
+            "Hardware and power adapters not implemented",
         ))
         note = Gtk.Label(
-            label="Controls are intentionally inactive until their system "
-                  "integrations and permission checks are implemented.",
+            label="This prototype reads system status only. It does not toggle "
+                  "radios, change audio settings or request administrator privileges.",
             wrap=True,
             xalign=0,
         )
         note.add_css_class("status")
         page.append(note)
         return page
+
+    @staticmethod
+    def _format_result(result, formatter):
+        if not result.get("ok"):
+            return f"Unavailable: {result.get('error', 'unknown error')}"
+        return formatter(result)
+
+    def refresh_status(self):
+        network = backend.read_network_status()
+        self.status_labels["network"].set_text(self._format_result(
+            network,
+            lambda data: (
+                f"{data['state']} · Wi-Fi {data['wifi']} "
+                f"({data['wifi_hardware']})"
+            ),
+        ))
+
+        bluetooth = backend.read_bluetooth_status()
+        self.status_labels["bluetooth"].set_text(self._format_result(
+            bluetooth, lambda data: data["summary"]
+        ))
+
+        audio = backend.read_audio_status()
+        self.status_labels["audio"].set_text(self._format_result(
+            audio,
+            lambda data: f"{data['server']} · Output: {data['sink']}",
+        ))
 
     @staticmethod
     def _launch(_button, argv):
