@@ -26,3 +26,13 @@ Le premier objectif est de valider le démarrage et le matériel en mode Live. L
 - mesurer la consommation mémoire au repos ;
 - vérifier le comportement sur écran endommagé ;
 - consigner les anomalies avant d'ajouter les personnalisations Phoenix.
+
+## Session Live et identité visuelle initiale
+
+Le dossier `config/includes.chroot/` ajoute quelques fichiers à l'image :
+
+- LightDM ouvre automatiquement la session Live `user` dans XFCE. Cette ouverture automatique est uniquement destinée au prototype Live.
+- Un fond d'écran SVG Phoenix est installé dans `/usr/share/backgrounds/phoenix-os/`.
+- Les profils utilisateurs créés depuis `/etc/skel` reçoivent les premiers réglages XFCE : fond d'écran, thème sombre Adwaita et icônes Adwaita.
+
+Il s'agit d'une identité visuelle provisoire. La barre des tâches, le menu, les icônes Phoenix et les panneaux personnalisés ne sont pas encore développés. Les paramètres XFCE devront être confirmés sur une vraie session Live.
