@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Phoenix Control Center: GTK4 interface with read-only system status."""
 import gi
+
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gio, GLib, Gtk
+
 import backend
+
 
 PHOENIX_CSS = """
 window { background: #15191F; color: #E8EDF3; }
@@ -17,31 +20,39 @@ button { min-height: 36px; }
 button.suggested-action { background: #F08A36; color: #15191F; }
 """
 
+
 class PhoenixControlCenter(Gtk.Application):
     def __init__(self):
-        super().__init__(application_id="org.phoenixos.ControlCenter",
-                         flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
+        super().__init__(
+            application_id="org.phoenixos.ControlCenter",
+            flags=Gio.ApplicationFlags.DEFAULT_FLAGS,
+        )
         self.status_labels = {}
 
     def do_activate(self):
         window = Gtk.ApplicationWindow(application=self)
         window.set_title("Phoenix Control Center")
         window.set_default_size(760, 560)
+
         css = Gtk.CssProvider()
         css.load_from_data(PHOENIX_CSS.encode("utf-8"))
         Gtk.StyleContext.add_provider_for_display(
-            window.get_display(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+            window.get_display(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         header = Gtk.HeaderBar()
         heading = Gtk.Label(label="Phoenix Control Center")
         heading.add_css_class("title-label")
         header.set_title_widget(heading)
         window.set_titlebar(header)
+
         tabs = Gtk.Stack()
         tabs.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
         tabs.set_transition_duration(150)
         tabs.add_titled(self._notifications_page(), "notifications", "Notifications")
         tabs.add_titled(self._quick_controls_page(), "quick-controls", "Quick Controls")
+
         switcher = Gtk.StackSwitcher()
         switcher.set_stack(tabs)
         switcher.set_halign(Gtk.Align.CENTER)
@@ -78,13 +89,18 @@ class PhoenixControlCenter(Gtk.Application):
 
     def _notifications_page(self):
         page = self._page()
-        page.append(self._card("notification-history", "Notification history",
+        page.append(self._card(
+            "notification-history", "Notification history",
             "The Phoenix notification timeline will appear here. "
             "The XFCE notification daemon is configured separately in this prototype.",
-            "History integration pending"))
-        page.append(self._card("do-not-disturb", "Do not disturb",
+            "History integration pending",
+        ))
+        page.append(self._card(
+            "do-not-disturb", "Do not disturb",
             "Per-application permissions, quiet hours and lock-screen privacy "
-            "will be managed here.", "Notification policy integration pending"))
+            "will be managed here.",
+            "Notification policy integration pending",
+        ))
         button = Gtk.Button(label="Open notification settings")
         button.set_halign(Gtk.Align.START)
         button.add_css_class("suggested-action")
@@ -97,25 +113,38 @@ class PhoenixControlCenter(Gtk.Application):
         heading = Gtk.Label(label="Quick system controls", xalign=0)
         heading.add_css_class("title-label")
         page.append(heading)
+
         refresh = Gtk.Button(label="Refresh status")
         refresh.set_halign(Gtk.Align.START)
         refresh.connect("clicked", lambda _button: self.refresh_status())
         page.append(refresh)
-        page.append(self._card("network", "Network",
+
+        page.append(self._card(
+            "network", "Network",
             "NetworkManager connection state and Wi-Fi radio status.",
-            "Reading NetworkManager…"))
-        page.append(self._card("bluetooth", "Bluetooth",
-            "BlueZ adapter availability and power state.", "Reading BlueZ…"))
-        page.append(self._card("audio", "Sound",
+            "Reading NetworkManager…",
+        ))
+        page.append(self._card(
+            "bluetooth", "Bluetooth",
+            "BlueZ adapter availability and power state.",
+            "Reading BlueZ…",
+        ))
+        page.append(self._card(
+            "audio", "Sound",
             "PipeWire PulseAudio compatibility server and default output.",
-            "Reading audio server…"))
-        page.append(self._card("display", "Display & performance",
+            "Reading audio server…",
+        ))
+        page.append(self._card(
+            "display", "Display & performance",
             "Brightness, Game Mode and power profile.",
-            "Hardware and power adapters not implemented"))
+            "Hardware and power adapters not implemented",
+        ))
         note = Gtk.Label(
             label="This prototype reads system status only. It does not toggle "
                   "radios, change audio settings or request administrator privileges.",
-            wrap=True, xalign=0)
+            wrap=True,
+            xalign=0,
+        )
         note.add_css_class("status")
         page.append(note)
         return page
@@ -129,15 +158,23 @@ class PhoenixControlCenter(Gtk.Application):
     def refresh_status(self):
         network = backend.read_network_status()
         self.status_labels["network"].set_text(self._format_result(
-            network, lambda data: (
+            network,
+            lambda data: (
                 f"{data['state']} · Wi-Fi {data['wifi']} "
-                f"({data['wifi_hardware']})")))
+                f"({data['wifi_hardware']})"
+            ),
+        ))
+
         bluetooth = backend.read_bluetooth_status()
         self.status_labels["bluetooth"].set_text(self._format_result(
-            bluetooth, lambda data: data["summary"]))
+            bluetooth, lambda data: data["summary"]
+        ))
+
         audio = backend.read_audio_status()
         self.status_labels["audio"].set_text(self._format_result(
-            audio, lambda data: f"{data['server']} · Output: {data['sink']}"))
+            audio,
+            lambda data: f"{data['server']} · Output: {data['sink']}",
+        ))
 
     @staticmethod
     def _launch(_button, argv):
@@ -145,6 +182,7 @@ class PhoenixControlCenter(Gtk.Application):
             Gio.Subprocess.new(argv, Gio.SubprocessFlags.NONE)
         except GLib.Error as error:
             print(f"Unable to launch settings: {error}")
+
 
 if __name__ == "__main__":
     PhoenixControlCenter().run()
