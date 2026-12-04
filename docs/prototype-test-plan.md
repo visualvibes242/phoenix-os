@@ -19,6 +19,11 @@
 - [ ] La session XFCE démarre automatiquement dans le compte Live.
 - [ ] Le fond d'écran Phoenix s'affiche correctement.
 - [ ] Le thème sombre et les icônes Adwaita sont chargés.
+- [ ] La barre Phoenix apparaît en bas, avec une largeur et un centrage corrects.
+- [ ] Le menu affiche le nom Phoenix et ouvre les applications.
+- [ ] Les fenêtres ouvertes apparaissent dans la liste des tâches sous forme d'icônes.
+- [ ] La zone de notification et l'horloge sont visibles et fonctionnelles.
+- [ ] La barre ne masque pas les fenêtres et reste utilisable à différentes résolutions.
 - [ ] Le clavier, la souris et le bureau restent utilisables après ouverture automatique.
 - [ ] Clavier et souris fonctionnent.
 - [ ] Réseau virtuel fonctionnel.
@@ -26,7 +31,15 @@
 - [ ] Arrêt et redémarrage corrects.
 - [ ] Aucun accès à un disque hôte n'est demandé.
 
-## C. Matériel cible — uniquement après validation en VM
+## C. Machine virtuelle — comportement et stabilité
+
+- [ ] Vérifier les journaux XFCE et LightDM.
+- [ ] Vérifier l'absence de plugins manquants dans la barre.
+- [ ] Vérifier que la configuration de /etc/skel est bien appliquée au compte Live.
+- [ ] Vérifier le comportement après fermeture puis réouverture de session.
+- [ ] Vérifier le comportement avec une résolution 1366×768.
+
+## D. Matériel cible — uniquement après validation en VM
 
 - [ ] Identifier précisément CPU, GPU, Wi-Fi, Bluetooth et contrôleurs.
 - [ ] Confirmer le pilote Intel i915 et le rendu Mesa.
@@ -38,7 +51,7 @@
 - [ ] Examiner températures et capteurs disponibles.
 - [ ] Vérifier la lisibilité sur la zone visible de l'écran.
 
-## D. Mesures
+## E. Mesures
 
 Consigner :
 - mémoire utilisée après stabilisation ;
@@ -48,7 +61,7 @@ Consigner :
 - erreurs des journaux système ;
 - comportement thermique et réactivité sur HDD si test matériel autorisé.
 
-## E. Règles de sécurité
+## F. Règles de sécurité
 
 - Le prototype 0.1 est une session Live, pas un installateur.
 - Ne pas lancer d'installation sur le disque interne.
