@@ -218,20 +218,22 @@ class PhoenixControlCenter(Gtk.Application):
         ))
 
     def _confirm(self, title, message, callback):
-        dialog = Gtk.MessageDialog(
-            transient_for=self.window,
-            modal=True,
-            message_type=Gtk.MessageType.QUESTION,
-            buttons=Gtk.ButtonsType.YES_NO,
-            text=title,
-        )
-        dialog.set_secondary_text(message)
-        dialog.connect("response", self._on_confirmation_response, callback)
-        dialog.present()
+        dialog = Gtk.AlertDialog()
+        dialog.set_message(title)
+        dialog.set_detail(message)
+        dialog.set_buttons(["Cancel", "Confirm"])
+        dialog.set_cancel_button(0)
+        dialog.set_default_button(0)
+        dialog.set_modal(True)
+        dialog.choose(self.window, None, self._on_confirmation_choice, callback)
 
-    def _on_confirmation_response(self, dialog, response, callback):
-        dialog.destroy()
-        if response == Gtk.ResponseType.YES:
+    @staticmethod
+    def _on_confirmation_choice(dialog, result, callback):
+        try:
+            choice = dialog.choose_finish(result)
+        except GLib.Error:
+            return
+        if choice == 1:
             callback()
 
     def _request_wifi_toggle(self, _button):
@@ -270,16 +272,12 @@ class PhoenixControlCenter(Gtk.Application):
         self.refresh_status()
 
     def _show_error(self, title, message):
-        dialog = Gtk.MessageDialog(
-            transient_for=self.window,
-            modal=True,
-            message_type=Gtk.MessageType.ERROR,
-            buttons=Gtk.ButtonsType.CLOSE,
-            text=title,
-        )
-        dialog.set_secondary_text(message)
-        dialog.connect("response", lambda current, _response: current.destroy())
-        dialog.present()
+        dialog = Gtk.AlertDialog()
+        dialog.set_message(title)
+        dialog.set_detail(message)
+        dialog.set_buttons(["OK"])
+        dialog.set_modal(True)
+        dialog.show(self.window)
 
     @staticmethod
     def _launch(_button, argv):
