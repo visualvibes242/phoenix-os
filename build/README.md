@@ -28,32 +28,24 @@ chmod +x scripts/build-live-iso.sh
 ./scripts/build-live-iso.sh
 ```
 
-Le script :
-1. vérifie qu'il tourne sur Debian 13 Trixie amd64 ;
-2. vérifie la présence des outils de construction ;
-3. configure Debian Live Build ;
-4. lance la construction de l'image ;
-5. affiche le nom et la taille de l'ISO générée.
-
-Il demande les droits administrateur via `sudo`. Il ne lance aucune installation sur un disque et ne modifie aucune partition. Il ne fait pas non plus de mise à niveau du système hôte.
+Le script configure Debian Live Build puis lance la construction. Il demande les droits administrateur via `sudo`. Il ne lance aucune installation sur un disque et ne modifie aucune partition.
 
 ## Tester dans VirtualBox
 
 1. Créer une machine virtuelle Debian (64 bits).
-2. Pour le premier essai, allouer environ 2 processeurs et 2 à 3 Go de RAM, sans dépasser la mémoire disponible sur l'hôte.
+2. Allouer environ 2 processeurs et 2 à 3 Go de RAM.
 3. Créer un disque virtuel de 20 à 30 Go, à allocation dynamique ; il ne sera pas utilisé pour installer Phoenix pendant le test Live.
 4. Attacher le fichier ISO au lecteur optique virtuel.
 5. Démarrer sur l'ISO et choisir la session Live. **Ne pas lancer d'installation.**
 
 La VM permet de vérifier le démarrage, XFCE et les fonctions logicielles de base. Elle ne valide pas complètement l'accélération Intel UHD, le Wi-Fi physique, le pavé tactile, l'écran endommagé ou les températures du portable.
 
-## Limites et validation
+## État et limites
 
-- La liste de paquets est un point de départ et doit être validée par une première compilation.
-- Les noms et disponibilités des firmwares peuvent évoluer selon Debian et les dépôts activés.
-- L'identité visuelle ajoutée comprend un fond d'écran SVG, des réglages XFCE de base et une première barre XFCE native.
-- La barre utilise Whisker Menu (recherche et favoris), la liste des fenêtres, la zone de notification et l'horloge. Son positionnement, ses plugins et les fichiers .desktop des favoris doivent être testés dans l'ISO.
-- L'ouverture automatique de session est réservée à l'image Live de test ; elle ne doit pas être reprise telle quelle dans un futur système installé.
-- Le menu n'est pas encore une application Phoenix sur mesure : la recherche globale de fichiers et réglages, les contrôles rapides et le centre de notifications restent à implémenter.
+- Les listes de paquets et firmwares doivent être validés par une première compilation.
+- L'identité visuelle comprend un fond d'écran SVG, des réglages XFCE, une barre native et le menu Whisker.
+- XFCE Notify Daemon est inclus ; ses préférences initiales et son plugin d'historique sont configurés, mais doivent être vérifiés sur l'ISO.
+- Le centre Phoenix à deux onglets, les contrôles rapides reliés aux services et la recherche globale ne sont pas encore implémentés.
+- L'ouverture automatique de session est réservée à l'image Live de test.
 - Une compilation réussie ne signifie pas que le système est prêt à être installé.
-- Avant toute future installation ou expérimentation sur le portable, il faudra une procédure distincte de sauvegarde, d'inspection des partitions et de validation du dual boot.
+- Avant toute future installation sur le portable, il faudra une procédure distincte de sauvegarde, d'inspection des partitions et de validation du dual boot.
