@@ -49,22 +49,36 @@
 - [ ] L'application démarre sans erreur GTK/PyGObject.
 - [ ] Les onglets Notifications et Quick Controls sont accessibles.
 - [ ] La palette Phoenix et les cartes restent lisibles en 1366×768.
+- [ ] Les pages longues restent accessibles par défilement.
 - [ ] Le bouton des paramètres ouvre `xfce4-notifyd-config`.
-- [ ] Le bouton Refresh status actualise les trois cartes.
+- [ ] Le bouton Refresh status actualise les cartes.
 - [ ] NetworkManager renvoie un état global et l'état de la radio Wi-Fi.
-- [ ] L'état Wi-Fi logiciel et matériel est affiché sans tenter de le modifier.
+- [ ] L'état Wi-Fi logiciel et matériel est affiché.
 - [ ] BlueZ énumère zéro, un ou plusieurs adaptateurs sans planter en l'absence de matériel.
 - [ ] L'état Powered de chaque adaptateur Bluetooth est correctement interprété.
 - [ ] `pactl info` identifie le serveur audio PipeWire/PulseAudio compatible.
 - [ ] La sortie audio par défaut est affichée ou signalée indisponible.
 - [ ] Une absence de service ou un délai dépassé produit un message d'erreur compréhensible.
-- [ ] Confirmer que les opérations restent en lecture seule : aucun état radio/audio ne change.
-- [ ] Aucun contrôle non connecté ne semble activable ou ne modifie l'état système.
 
-## E. Contrôles rapides — état futur, pas encore implémenté
+## E. Contrôles rapides — Wi-Fi et Bluetooth
 
-- [ ] Wi-Fi : bascule et connexion via NetworkManager après conception des permissions.
-- [ ] Bluetooth : bascule via BlueZ, si adaptateur présent.
+- [ ] Chaque demande de changement affiche une confirmation claire avant l'action.
+- [ ] Annuler la confirmation ne modifie aucun état système.
+- [ ] Wi-Fi : l'activation/désactivation passe par la propriété NetworkManager `WirelessEnabled`.
+- [ ] Wi-Fi : une radio bloquée matériellement ne peut pas être activée par l'application.
+- [ ] Wi-Fi : une connexion active est interrompue proprement si l'utilisateur confirme la désactivation.
+- [ ] Bluetooth : l'action cible le chemin D-Bus de l'adaptateur choisi (premier adaptateur dans ce prototype).
+- [ ] Bluetooth : absence d'adaptateur désactive le bouton.
+- [ ] Refus PolicyKit/D-Bus affiché sans tentative de contournement.
+- [ ] Absence de service, délai dépassé ou erreur D-Bus affiché sans planter l'application.
+- [ ] Après une demande acceptée, l'interface relit l'état réel au lieu de supposer que le matériel a déjà changé.
+- [ ] Vérifier qu'aucun appel `sudo`, shell ou helper privilégié n'est lancé.
+- [ ] Vérifier que les autres adaptateurs ne sont pas modifiés par erreur lorsqu'il y en a plusieurs.
+
+## F. Contrôles rapides — fonctions futures
+
+- [ ] Wi-Fi : scan, sélection et connexion aux réseaux enregistrés.
+- [ ] Bluetooth : sélection parmi plusieurs adaptateurs, appairage et gestion des appareils.
 - [ ] Audio : volume et périphériques via PipeWire/WirePlumber.
 - [ ] Luminosité : contrôle seulement si interface matérielle disponible.
 - [ ] Game Mode : état et profil synchronisés avec le service Phoenix.
@@ -72,7 +86,7 @@
 - [ ] Navigation clavier, focus visible et annonces accessibles.
 - [ ] Erreurs de backend présentées sans blocage du bureau.
 
-## F. Machine virtuelle — comportement et stabilité
+## G. Machine virtuelle — comportement et stabilité
 
 - [ ] Vérifier les journaux XFCE et LightDM.
 - [ ] Vérifier l'absence de plugins manquants dans la barre.
@@ -86,7 +100,7 @@
 - [ ] Arrêt et redémarrage corrects.
 - [ ] Aucun accès à un disque hôte n'est demandé.
 
-## G. Matériel cible — uniquement après validation en VM
+## H. Matériel cible — uniquement après validation en VM
 
 - [ ] Identifier précisément CPU, GPU, Wi-Fi, Bluetooth et contrôleurs.
 - [ ] Confirmer le pilote Intel i915 et le rendu Mesa.
@@ -98,11 +112,11 @@
 - [ ] Examiner températures et capteurs disponibles.
 - [ ] Vérifier la lisibilité sur la zone visible de l'écran.
 
-## H. Mesures
+## I. Mesures
 
 Consigner mémoire au repos, temps de démarrage, taille ISO, périphériques non reconnus, erreurs système et comportement thermique.
 
-## I. Règles de sécurité
+## J. Règles de sécurité
 
 - Le prototype 0.1 est une session Live, pas un installateur.
 - Ne pas lancer d'installation sur le disque interne.
