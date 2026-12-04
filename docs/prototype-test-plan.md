@@ -43,21 +43,28 @@
 - [ ] Confirmer que la configuration par défaut ne révèle pas le contenu sur l'écran verrouillé.
 - [ ] Vérifier la fonction Ne pas déranger dans l'interface XFCE disponible.
 
-## D. Phoenix Control Center — nouvelle interface prototype
+## D. Phoenix Control Center — interface et lectures système
 
 - [ ] L'application apparaît dans le menu sous « Phoenix Control Center ».
 - [ ] L'application démarre sans erreur GTK/PyGObject.
 - [ ] Les onglets Notifications et Quick Controls sont accessibles.
 - [ ] La palette Phoenix et les cartes restent lisibles en 1366×768.
 - [ ] Le bouton des paramètres ouvre `xfce4-notifyd-config`.
-- [ ] L'application reste utilisable si le service de notifications n'est pas disponible.
+- [ ] Le bouton Refresh status actualise les trois cartes.
+- [ ] NetworkManager renvoie un état global et l'état de la radio Wi-Fi.
+- [ ] L'état Wi-Fi logiciel et matériel est affiché sans tenter de le modifier.
+- [ ] BlueZ énumère zéro, un ou plusieurs adaptateurs sans planter en l'absence de matériel.
+- [ ] L'état Powered de chaque adaptateur Bluetooth est correctement interprété.
+- [ ] `pactl info` identifie le serveur audio PipeWire/PulseAudio compatible.
+- [ ] La sortie audio par défaut est affichée ou signalée indisponible.
+- [ ] Une absence de service ou un délai dépassé produit un message d'erreur compréhensible.
+- [ ] Confirmer que les opérations restent en lecture seule : aucun état radio/audio ne change.
 - [ ] Aucun contrôle non connecté ne semble activable ou ne modifie l'état système.
-- [ ] Vérifier les messages d'erreur si l'outil de paramètres est absent.
 
 ## E. Contrôles rapides — état futur, pas encore implémenté
 
-- [ ] Wi-Fi : état réel et changement via NetworkManager.
-- [ ] Bluetooth : état réel via BlueZ, si adaptateur présent.
+- [ ] Wi-Fi : bascule et connexion via NetworkManager après conception des permissions.
+- [ ] Bluetooth : bascule via BlueZ, si adaptateur présent.
 - [ ] Audio : volume et périphériques via PipeWire/WirePlumber.
 - [ ] Luminosité : contrôle seulement si interface matérielle disponible.
 - [ ] Game Mode : état et profil synchronisés avec le service Phoenix.
