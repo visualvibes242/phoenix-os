@@ -6,7 +6,7 @@ Ce dossier contient la recette de construction de la première image Phoenix OS.
 
 Le premier jalon est une image Live x86_64 basée sur Debian 13 « Trixie », avec XFCE et les services essentiels. Elle sert à tester le démarrage, la session graphique et le matériel. **L'installateur est désactivé** : cette image ne doit pas proposer d'installation sur le disque interne.
 
-La configuration Live Build se trouve dans `live-image/`. Le script d'automatisation est `scripts/build-live-iso.sh`.
+La configuration Live Build se trouve dans `live-image/`. Le script d'automatisation est `scripts/build-live-iso.sh` à la racine du dépôt.
 
 ## Environnement de construction
 
