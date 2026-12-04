@@ -20,7 +20,13 @@
 - [ ] Le fond d'écran Phoenix s'affiche correctement.
 - [ ] Le thème sombre et les icônes Adwaita sont chargés.
 - [ ] La barre Phoenix apparaît en bas, avec une largeur et un centrage corrects.
-- [ ] Le menu affiche le nom Phoenix et ouvre les applications.
+- [ ] Le bouton du menu affiche le nom et l'icône Phoenix.
+- [ ] Le menu Whisker s'ouvre sans erreur.
+- [ ] La recherche trouve une application par son nom et sa description.
+- [ ] Les catégories d'applications sont visibles et navigables.
+- [ ] Les trois favoris initiaux (fichiers, terminal, paramètres) sont présents et s'ouvrent.
+- [ ] Un favori peut être ajouté, déplacé et retiré.
+- [ ] Les commandes de paramètres, verrouillage et déconnexion fonctionnent.
 - [ ] Les fenêtres ouvertes apparaissent dans la liste des tâches sous forme d'icônes.
 - [ ] La zone de notification et l'horloge sont visibles et fonctionnelles.
 - [ ] La barre ne masque pas les fenêtres et reste utilisable à différentes résolutions.
@@ -36,6 +42,7 @@
 - [ ] Vérifier les journaux XFCE et LightDM.
 - [ ] Vérifier l'absence de plugins manquants dans la barre.
 - [ ] Vérifier que la configuration de /etc/skel est bien appliquée au compte Live.
+- [ ] Vérifier que le fichier de configuration Whisker est bien chargé.
 - [ ] Vérifier le comportement après fermeture puis réouverture de session.
 - [ ] Vérifier le comportement avec une résolution 1366×768.
 
