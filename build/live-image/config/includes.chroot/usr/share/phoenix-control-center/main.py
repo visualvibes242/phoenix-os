@@ -18,6 +18,8 @@ headerbar { background: #202630; border: 0; }
 .status { color: #D8B66A; font-size: 0.85em; }
 button { min-height: 36px; }
 button.suggested-action { background: #F08A36; color: #15191F; }
+scale trough { min-height: 6px; }
+scale highlight { background: #F08A36; }
 """
 
 
@@ -32,12 +34,17 @@ class PhoenixControlCenter(Gtk.Application):
         self.window = None
         self.network_data = {}
         self.bluetooth_adapters = []
+        self.audio_data = {}
+        self.audio_widgets = {}
+        self.application_rows = {}
+        self._audio_update_source = None
+        self._building_audio_ui = False
 
     def do_activate(self):
         window = Gtk.ApplicationWindow(application=self)
         self.window = window
         window.set_title("Phoenix Control Center")
-        window.set_default_size(760, 620)
+        window.set_default_size(760, 700)
 
         css = Gtk.CssProvider()
         css.load_from_data(PHOENIX_CSS.encode("utf-8"))
@@ -150,26 +157,95 @@ class PhoenixControlCenter(Gtk.Application):
         self.action_buttons["bluetooth"] = bluetooth_button
         page.append(bluetooth_button)
 
-        page.append(self._card(
-            "audio", "Sound",
-            "PipeWire PulseAudio compatibility server and default output.",
-            "Reading audio server…",
-        ))
+        audio_card = self._card(
+            "audio", "Audio",
+            "Output, microphone and per-application playback controls.",
+            "Reading PipeWire audio devices…",
+        )
+        page.append(audio_card)
+        self._build_audio_controls(audio_card)
+
         page.append(self._card(
             "display", "Display & performance",
             "Brightness, Game Mode and power profile.",
             "Hardware and power adapters not implemented",
         ))
         note = Gtk.Label(
-            label="Wi-Fi and Bluetooth changes require your confirmation. "
-                  "The system may ask for authorization; Phoenix never uses sudo "
-                  "or a privileged shell for these actions.",
+            label="Wi-Fi and Bluetooth changes require confirmation. "
+                  "Audio controls apply to your current user session; Phoenix "
+                  "does not use sudo or a privileged shell.",
             wrap=True,
             xalign=0,
         )
         note.add_css_class("status")
         page.append(note)
         return scroll
+
+    def _build_audio_controls(self, card):
+        self._building_audio_ui = True
+
+        output_label = Gtk.Label(label="Output device", xalign=0)
+        output_label.add_css_class("subtitle")
+        card.append(output_label)
+        output_model = Gtk.StringList.new([])
+        output_dropdown = Gtk.DropDown(model=output_model)
+        output_dropdown.set_hexpand(True)
+        output_dropdown.connect("notify::selected", self._on_output_selected)
+        self.audio_widgets["output_model"] = output_model
+        self.audio_widgets["output_dropdown"] = output_dropdown
+        card.append(output_dropdown)
+
+        output_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        output_volume = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 1)
+        output_volume.set_hexpand(True)
+        output_volume.set_draw_value(False)
+        output_volume.connect("value-changed", self._on_output_volume_changed)
+        output_value = Gtk.Label(label="—", width_chars=5)
+        output_mute = Gtk.Button(label="Mute")
+        output_mute.connect("clicked", self._on_output_mute)
+        self.audio_widgets["output_volume"] = output_volume
+        self.audio_widgets["output_value"] = output_value
+        self.audio_widgets["output_mute"] = output_mute
+        output_row.append(output_volume)
+        output_row.append(output_value)
+        output_row.append(output_mute)
+        card.append(output_row)
+
+        input_label = Gtk.Label(label="Microphone", xalign=0)
+        input_label.add_css_class("subtitle")
+        card.append(input_label)
+        input_model = Gtk.StringList.new([])
+        input_dropdown = Gtk.DropDown(model=input_model)
+        input_dropdown.set_hexpand(True)
+        input_dropdown.connect("notify::selected", self._on_input_selected)
+        self.audio_widgets["input_model"] = input_model
+        self.audio_widgets["input_dropdown"] = input_dropdown
+        card.append(input_dropdown)
+
+        input_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        input_volume = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 1)
+        input_volume.set_hexpand(True)
+        input_volume.set_draw_value(False)
+        input_volume.connect("value-changed", self._on_input_volume_changed)
+        input_value = Gtk.Label(label="—", width_chars=5)
+        input_mute = Gtk.Button(label="Mute mic")
+        input_mute.connect("clicked", self._on_input_mute)
+        self.audio_widgets["input_volume"] = input_volume
+        self.audio_widgets["input_value"] = input_value
+        self.audio_widgets["input_mute"] = input_mute
+        input_row.append(input_volume)
+        input_row.append(input_value)
+        input_row.append(input_mute)
+        card.append(input_row)
+
+        apps_label = Gtk.Label(label="Application volumes", xalign=0)
+        apps_label.add_css_class("subtitle")
+        card.append(apps_label)
+        self.audio_widgets["apps_box"] = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL, spacing=8
+        )
+        card.append(self.audio_widgets["apps_box"])
+        self._building_audio_ui = False
 
     @staticmethod
     def _format_result(result, formatter):
@@ -213,9 +289,176 @@ class PhoenixControlCenter(Gtk.Application):
             self.action_buttons["bluetooth"].set_label("Bluetooth unavailable")
 
         audio = backend.read_audio_status()
+        self.audio_data = audio
         self.status_labels["audio"].set_text(self._format_result(
-            audio, lambda data: f"{data['server']} · Output: {data['sink']}"
+            audio,
+            lambda data: f"{data['server']} · {len(data['sinks'])} output(s), "
+                         f"{len(data['sources'])} input(s)",
         ))
+        self._refresh_audio_widgets(audio)
+
+    def _replace_dropdown_items(self, model, items, selected_name):
+        self._building_audio_ui = True
+        model.splice(0, model.get_n_items(), [
+            item["description"] for item in items
+        ])
+        selected = next(
+            (i for i, item in enumerate(items) if item["name"] == selected_name),
+            Gtk.INVALID_LIST_POSITION,
+        )
+        model_owner = (
+            self.audio_widgets["output_dropdown"]
+            if model is self.audio_widgets["output_model"]
+            else self.audio_widgets["input_dropdown"]
+        )
+        model_owner.set_selected(selected)
+        self._building_audio_ui = False
+
+    def _refresh_audio_widgets(self, audio):
+        if not audio.get("ok"):
+            for key in ("output_volume", "output_mute", "input_volume", "input_mute"):
+                self.audio_widgets[key].set_sensitive(False)
+            return
+
+        sinks = audio["sinks"]
+        sources = audio["sources"]
+        self._replace_dropdown_items(
+            self.audio_widgets["output_model"], sinks, audio["default_sink"]
+        )
+        self._replace_dropdown_items(
+            self.audio_widgets["input_model"], sources, audio["default_source"]
+        )
+
+        current_sink = next(
+            (item for item in sinks if item["name"] == audio["default_sink"]), None
+        )
+        current_source = next(
+            (item for item in sources if item["name"] == audio["default_source"]), None
+        )
+        self._building_audio_ui = True
+        for key in ("output_volume", "output_mute", "input_volume", "input_mute"):
+            self.audio_widgets[key].set_sensitive(True)
+        if current_sink:
+            self.audio_widgets["output_volume"].set_value(current_sink["volume"])
+            self.audio_widgets["output_value"].set_text(f"{current_sink['volume']}%")
+            self.audio_widgets["output_mute"].set_label(
+                "Unmute" if current_sink["mute"] else "Mute"
+            )
+        if current_source:
+            self.audio_widgets["input_volume"].set_value(current_source["volume"])
+            self.audio_widgets["input_value"].set_text(f"{current_source['volume']}%")
+            self.audio_widgets["input_mute"].set_label(
+                "Unmute mic" if current_source["mute"] else "Mute mic"
+            )
+        self._building_audio_ui = False
+        self._refresh_application_rows(audio["applications"])
+
+    def _refresh_application_rows(self, applications):
+        box = self.audio_widgets["apps_box"]
+        while child := box.get_first_child():
+            box.remove(child)
+        self.application_rows.clear()
+        if not applications:
+            box.append(Gtk.Label(
+                label="No active application audio streams.",
+                xalign=0,
+            ))
+            return
+
+        for app in applications:
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            name = Gtk.Label(label=app["name"], xalign=0)
+            name.set_hexpand(True)
+            name.set_ellipsize(3)
+            scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 1)
+            scale.set_hexpand(True)
+            scale.set_draw_value(False)
+            scale.set_value(app["volume"])
+            scale.connect("value-changed", self._on_application_volume_changed, app["index"])
+            mute = Gtk.Button(label="Unmute" if app["mute"] else "Mute")
+            mute.connect("clicked", self._on_application_mute, app["index"], app["mute"])
+            row.append(name)
+            row.append(scale)
+            row.append(mute)
+            box.append(row)
+            self.application_rows[app["index"]] = {
+                "scale": scale, "mute": mute, "muted": app["mute"]
+            }
+
+    def _schedule_audio_refresh(self):
+        if self._audio_update_source is not None:
+            GLib.source_remove(self._audio_update_source)
+        self._audio_update_source = GLib.timeout_add(250, self._finish_audio_change)
+
+    def _finish_audio_change(self):
+        self._audio_update_source = None
+        self.refresh_status()
+        return GLib.SOURCE_REMOVE
+
+    def _handle_audio_result(self, result):
+        if not result.get("ok"):
+            self._show_error("Audio setting could not be changed", result.get("error", "Unknown error"))
+        self._schedule_audio_refresh()
+
+    def _on_output_volume_changed(self, scale):
+        if self._building_audio_ui:
+            return
+        value = round(scale.get_value())
+        self.audio_widgets["output_value"].set_text(f"{value}%")
+        self._handle_audio_result(backend.set_output_volume(value))
+
+    def _on_output_mute(self, _button):
+        current = next(
+            (item for item in self.audio_data.get("sinks", [])
+             if item["name"] == self.audio_data.get("default_sink")),
+            None,
+        )
+        if current:
+            self._handle_audio_result(backend.set_output_mute(not current["mute"]))
+
+    def _on_output_selected(self, dropdown, _property):
+        if self._building_audio_ui:
+            return
+        index = dropdown.get_selected()
+        items = self.audio_data.get("sinks", [])
+        if index < len(items):
+            self._handle_audio_result(backend.set_default_output(items[index]["name"]))
+
+    def _on_input_volume_changed(self, scale):
+        if self._building_audio_ui:
+            return
+        value = round(scale.get_value())
+        self.audio_widgets["input_value"].set_text(f"{value}%")
+        self._handle_audio_result(backend.set_input_volume(value))
+
+    def _on_input_mute(self, _button):
+        current = next(
+            (item for item in self.audio_data.get("sources", [])
+             if item["name"] == self.audio_data.get("default_source")),
+            None,
+        )
+        if current:
+            self._handle_audio_result(backend.set_input_mute(not current["mute"]))
+
+    def _on_input_selected(self, dropdown, _property):
+        if self._building_audio_ui:
+            return
+        index = dropdown.get_selected()
+        items = self.audio_data.get("sources", [])
+        if index < len(items):
+            self._handle_audio_result(backend.set_default_input(items[index]["name"]))
+
+    def _on_application_volume_changed(self, scale, stream_id):
+        if self._building_audio_ui:
+            return
+        self._handle_audio_result(
+            backend.set_application_volume(stream_id, round(scale.get_value()))
+        )
+
+    def _on_application_mute(self, _button, stream_id, currently_muted):
+        self._handle_audio_result(
+            backend.set_application_mute(stream_id, not currently_muted)
+        )
 
     def _confirm(self, title, message, callback):
         dialog = Gtk.AlertDialog()
