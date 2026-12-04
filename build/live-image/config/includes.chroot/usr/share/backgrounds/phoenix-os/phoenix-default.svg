@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#15191F"/>
+      <stop offset="1" stop-color="#202630"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop offset="0" stop-color="#F08A36" stop-opacity=".18"/>
+      <stop offset="1" stop-color="#F08A36" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="feather" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F6A45D"/>
+      <stop offset="1" stop-color="#D96B24"/>
+    </linearGradient>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#bg)"/>
+  <circle cx="1390" cy="470" r="520" fill="url(#glow)"/>
+  <g fill="none" stroke="#E8EDF3" stroke-opacity=".055">
+    <circle cx="1390" cy="470" r="330" stroke-width="1"/>
+    <circle cx="1390" cy="470" r="420" stroke-width="1"/>
+    <path d="M0 820H1920M0 850H1920" />
+  </g>
+  <g transform="translate(1390 455)" fill="url(#feather)">
+    <path d="M-12 210C-42 86-7-65 130-220C105-91 111 35 38 153C26 175 8 195-12 210Z"/>
+    <path d="M-34 202C-139 109-171-25-111-176C-101-66-46 15-17 102C-7 135-13 173-34 202Z" opacity=".9"/>
+    <path d="M-15 207C-116 186-225 105-263-22C-171 56-87 77-26 137C-8 157-5 185-15 207Z" opacity=".72"/>
+    <path d="M-5 205C47 96 189 39 279 54C195 100 122 173 22 220Z" opacity=".82"/>
+    <path d="M-20 208C-9 77 34-22 83-98C70 17 46 123-20 208Z" fill="#E8EDF3" opacity=".2"/>
+  </g>
+  <g fill="#E8EDF3" font-family="sans-serif">
+    <text x="132" y="835" font-size="24" letter-spacing="8" opacity=".65">PHOENIX OS</text>
+    <text x="132" y="890" font-size="16" letter-spacing="3" opacity=".38">A PERSONAL LINUX EXPERIENCE</text>
+  </g>
+  <rect x="132" y="915" width="82" height="4" rx="2" fill="#F08A36"/>
+</svg>
