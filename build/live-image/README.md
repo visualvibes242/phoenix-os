@@ -31,17 +31,19 @@ Le dossier `config/includes.chroot/` ajoute quelques fichiers à l'image :
 
 Whisker Menu est fourni par le paquet Debian `xfce4-whiskermenu-plugin`. XFCE Notify Daemon fournit le serveur de notifications et le plugin de journal. La configuration exacte et l'identifiant du plugin doivent être validés dans l'ISO Debian 13.
 
-## Phoenix Control Center — prototype d'interface
+## Phoenix Control Center — prototype d'interface et premières lectures système
 
 Une première application GTK4 est ajoutée au système Live :
 
 - Onglet **Notifications** : emplacement prévu pour l'historique et les réglages ; un bouton ouvre les paramètres XFCE existants.
-- Onglet **Quick Controls** : emplacements prévus pour réseau, Bluetooth, audio, affichage et performances.
-- Les paquets `python3-gi` et `gir1.2-gtk-4.0` fournissent le runtime GTK4.
-- L'application apparaît dans le menu sous « Phoenix Control Center ».
+- Onglet **Quick Controls** : cartes d'état pour réseau, Bluetooth et audio, avec actualisation manuelle.
+- NetworkManager est interrogé en lecture seule via D-Bus pour l'état réseau et la radio Wi-Fi.
+- BlueZ est interrogé en lecture seule via D-Bus pour détecter les adaptateurs et leur état d'alimentation.
+- PipeWire est inspecté via son interface PulseAudio compatible avec `pactl` pour identifier le serveur et la sortie par défaut.
+- Les paquets `python3-gi`, `gir1.2-gtk-4.0`, `bluez` et `pulseaudio-utils` complètent les dépendances nécessaires.
 
-Les contrôles système ne sont pas encore connectés. Les intégrations NetworkManager, BlueZ, PipeWire, luminosité, Game Mode, les permissions Polkit et le comportement de panneau latéral restent à développer. Il s'agit actuellement d'une fenêtre d'application, pas encore du panneau coulissant final.
+Aucun bouton ne modifie encore l'état du système. Les bascules Wi-Fi/Bluetooth, les commandes audio, la luminosité, Game Mode, les permissions Polkit et le panneau coulissant restent à développer. Il s'agit toujours d'une fenêtre d'application, pas du panneau final.
 
 ## Limites
 
-La configuration et l'application n'ont pas encore été compilées ni testées dans une ISO. Les identifiants de plugins XFCE, les clés de configuration et le comportement réel devront être validés sur Debian 13.
+La configuration et l'application n'ont pas encore été compilées ni testées dans une ISO. Les appels D-Bus, les noms de propriétés, les services présents et le comportement réel devront être validés sur Debian 13.
