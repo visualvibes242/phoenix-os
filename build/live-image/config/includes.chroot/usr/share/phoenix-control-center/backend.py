@@ -1,15 +1,18 @@
 """Network, Bluetooth and audio adapters for Phoenix Control Center.
 
-Read operations are unprivileged. Radio toggles use the native system D-Bus
-APIs as the logged-in user; PolicyKit/system policy decides authorization.
+System radio controls use native D-Bus APIs as the logged-in user.
+Audio controls use the user's PulseAudio-compatible pactl interface.
 No shell or root helper is used.
 """
+import json
+import re
 import subprocess
 
 from gi.repository import Gio, GLib
 
 
 DBUS_TIMEOUT_MS = 3000
+PACTL_TIMEOUT_SECONDS = 3
 NM_SERVICE = "org.freedesktop.NetworkManager"
 NM_PATH = "/org/freedesktop/NetworkManager"
 NM_INTERFACE = "org.freedesktop.NetworkManager"
@@ -150,14 +153,47 @@ def set_bluetooth_enabled(adapter_path, enabled):
 def _run_pactl(*arguments):
     result = subprocess.run(
         ["pactl", *arguments], check=False, capture_output=True,
-        text=True, timeout=2,
+        text=True, timeout=PACTL_TIMEOUT_SECONDS,
     )
     if result.returncode != 0:
         raise RuntimeError(result.stderr.strip() or "pactl returned an error")
     return result.stdout.strip()
 
 
+def _pactl_json(*arguments):
+    output = _run_pactl("-f", "json", *arguments)
+    try:
+        return json.loads(output)
+    except json.JSONDecodeError as error:
+        raise RuntimeError(f"Invalid pactl JSON output: {error}") from error
+
+
+def _volume_percent(item):
+    volume = item.get("volume", {})
+    values = []
+    if isinstance(volume, dict):
+        for channel in volume.values():
+            if isinstance(channel, dict):
+                text_value = channel.get("value_percent", "")
+                match = re.search(r"(\d+(?:\.\d+)?)%", str(text_value))
+                if match:
+                    values.append(float(match.group(1)))
+    if not values:
+        return 0
+    return round(sum(values) / len(values))
+
+
+def _audio_device(item):
+    return {
+        "name": str(item.get("name", "")),
+        "description": str(item.get("description") or item.get("name") or "Audio device"),
+        "mute": bool(item.get("mute", False)),
+        "volume": _volume_percent(item),
+    }
+
+
 def read_audio_status():
+    """Read output, input and per-application playback streams."""
     try:
         info = _run_pactl("info")
         server_name = "Audio server detected"
@@ -165,10 +201,153 @@ def read_audio_status():
             if line.lower().startswith("server name:"):
                 server_name = line.split(":", 1)[1].strip()
                 break
+
+        sinks = [_audio_device(item) for item in _pactl_json("list", "sinks")]
+        sources = [
+            _audio_device(item)
+            for item in _pactl_json("list", "sources")
+            if not item.get("monitor_of_sink")
+        ]
+        sink_inputs = _pactl_json("list", "sink-inputs")
+        applications = []
+        for item in sink_inputs:
+            properties = item.get("properties", {})
+            app_name = (
+                properties.get("application.name")
+                or properties.get("media.name")
+                or f"Application {item.get('index', '?')}"
+            )
+            applications.append({
+                "index": int(item.get("index", -1)),
+                "name": str(app_name),
+                "volume": _volume_percent(item),
+                "mute": bool(item.get("mute", False)),
+            })
+
         try:
-            sink = _run_pactl("get-default-sink")
+            default_sink = _run_pactl("get-default-sink")
         except RuntimeError:
-            sink = "No default output"
-        return {"ok": True, "server": server_name, "sink": sink}
+            default_sink = ""
+        try:
+            default_source = _run_pactl("get-default-source")
+        except RuntimeError:
+            default_source = ""
+
+        return {
+            "ok": True,
+            "server": server_name,
+            "sinks": sinks,
+            "sources": sources,
+            "applications": applications,
+            "default_sink": default_sink,
+            "default_source": default_source,
+        }
+    except (
+        FileNotFoundError, subprocess.TimeoutExpired, RuntimeError, OSError,
+        TypeError, ValueError,
+    ) as error:
+        return {"ok": False, "error": str(error)}
+
+
+def _valid_percent(value):
+    try:
+        return max(0, min(100, round(float(value))))
+    except (TypeError, ValueError):
+        raise ValueError("Volume must be a number between 0 and 100.")
+
+
+def set_output_volume(percent):
+    try:
+        _run_pactl("set-sink-volume", "@DEFAULT_SINK@", f"{_valid_percent(percent)}%")
+        return {"ok": True}
+    except (FileNotFoundError, subprocess.TimeoutExpired, RuntimeError, OSError, ValueError) as error:
+        return {"ok": False, "error": str(error)}
+
+
+def set_output_mute(muted):
+    try:
+        _run_pactl("set-sink-mute", "@DEFAULT_SINK@", "1" if muted else "0")
+        return {"ok": True}
     except (FileNotFoundError, subprocess.TimeoutExpired, RuntimeError, OSError) as error:
+        return {"ok": False, "error": str(error)}
+
+
+def set_default_output(name):
+    if not isinstance(name, str) or not name or name.startswith("-"):
+        return {"ok": False, "error": "Invalid output device name."}
+    try:
+        known = {item["name"] for item in _pactl_json("list", "sinks")}
+        if name not in known:
+            return {"ok": False, "error": "The selected output is no longer available."}
+        _run_pactl("set-default-sink", name)
+        return {"ok": True}
+    except (FileNotFoundError, subprocess.TimeoutExpired, RuntimeError, OSError) as error:
+        return {"ok": False, "error": str(error)}
+
+
+def set_input_volume(percent):
+    try:
+        _run_pactl("set-source-volume", "@DEFAULT_SOURCE@", f"{_valid_percent(percent)}%")
+        return {"ok": True}
+    except (FileNotFoundError, subprocess.TimeoutExpired, RuntimeError, OSError, ValueError) as error:
+        return {"ok": False, "error": str(error)}
+
+
+def set_input_mute(muted):
+    try:
+        _run_pactl("set-source-mute", "@DEFAULT_SOURCE@", "1" if muted else "0")
+        return {"ok": True}
+    except (FileNotFoundError, subprocess.TimeoutExpired, RuntimeError, OSError) as error:
+        return {"ok": False, "error": str(error)}
+
+
+def set_default_input(name):
+    if not isinstance(name, str) or not name or name.startswith("-"):
+        return {"ok": False, "error": "Invalid input device name."}
+    try:
+        known = {
+            item["name"] for item in _pactl_json("list", "sources")
+            if not item.get("monitor_of_sink")
+        }
+        if name not in known:
+            return {"ok": False, "error": "The selected input is no longer available."}
+        _run_pactl("set-default-source", name)
+        return {"ok": True}
+    except (FileNotFoundError, subprocess.TimeoutExpired, RuntimeError, OSError) as error:
+        return {"ok": False, "error": str(error)}
+
+
+def set_application_volume(index, percent):
+    try:
+        stream_ids = {
+            int(item.get("index", -1))
+            for item in _pactl_json("list", "sink-inputs")
+        }
+        stream_id = int(index)
+        if stream_id not in stream_ids:
+            return {"ok": False, "error": "This application audio stream is no longer available."}
+        _run_pactl("set-sink-input-volume", str(stream_id), f"{_valid_percent(percent)}%")
+        return {"ok": True}
+    except (
+        FileNotFoundError, subprocess.TimeoutExpired, RuntimeError, OSError,
+        TypeError, ValueError,
+    ) as error:
+        return {"ok": False, "error": str(error)}
+
+
+def set_application_mute(index, muted):
+    try:
+        stream_ids = {
+            int(item.get("index", -1))
+            for item in _pactl_json("list", "sink-inputs")
+        }
+        stream_id = int(index)
+        if stream_id not in stream_ids:
+            return {"ok": False, "error": "This application audio stream is no longer available."}
+        _run_pactl("set-sink-input-mute", str(stream_id), "1" if muted else "0")
+        return {"ok": True}
+    except (
+        FileNotFoundError, subprocess.TimeoutExpired, RuntimeError, OSError,
+        TypeError, ValueError,
+    ) as error:
         return {"ok": False, "error": str(error)}
