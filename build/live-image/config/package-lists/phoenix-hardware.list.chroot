@@ -1,0 +1,13 @@
+# Graphics, firmware and audio support for the first hardware prototype
+# Firmware selection must be refined after inspecting the target hardware.
+firmware-linux
+firmware-misc-nonfree
+firmware-iwlwifi
+mesa-utils
+mesa-vulkan-drivers
+intel-media-va-driver
+pipewire
+pipewire-audio
+pipewire-pulse
+pipewire-alsa
+wireplumber
