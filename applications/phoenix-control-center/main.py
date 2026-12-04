@@ -395,17 +395,18 @@ class PhoenixControlCenter(Gtk.Application):
         self.refresh_status()
         return GLib.SOURCE_REMOVE
 
-    def _handle_audio_result(self, result):
+    def _handle_audio_result(self, result, refresh=True):
         if not result.get("ok"):
             self._show_error("Audio setting could not be changed", result.get("error", "Unknown error"))
-        self._schedule_audio_refresh()
+        elif refresh:
+            self._schedule_audio_refresh()
 
     def _on_output_volume_changed(self, scale):
         if self._building_audio_ui:
             return
         value = round(scale.get_value())
         self.audio_widgets["output_value"].set_text(f"{value}%")
-        self._handle_audio_result(backend.set_output_volume(value))
+        self._handle_audio_result(backend.set_output_volume(value), refresh=False)
 
     def _on_output_mute(self, _button):
         current = next(
@@ -429,7 +430,7 @@ class PhoenixControlCenter(Gtk.Application):
             return
         value = round(scale.get_value())
         self.audio_widgets["input_value"].set_text(f"{value}%")
-        self._handle_audio_result(backend.set_input_volume(value))
+        self._handle_audio_result(backend.set_input_volume(value), refresh=False)
 
     def _on_input_mute(self, _button):
         current = next(
@@ -452,7 +453,8 @@ class PhoenixControlCenter(Gtk.Application):
         if self._building_audio_ui:
             return
         self._handle_audio_result(
-            backend.set_application_volume(stream_id, round(scale.get_value()))
+            backend.set_application_volume(stream_id, round(scale.get_value())),
+            refresh=False,
         )
 
     def _on_application_mute(self, _button, stream_id, currently_muted):
