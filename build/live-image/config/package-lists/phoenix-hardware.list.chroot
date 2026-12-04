@@ -1,5 +1,5 @@
-# Graphics, firmware and audio support for the first hardware prototype
-# Firmware selection must be refined after inspecting the target hardware.
+# Graphics, firmware and audio support for the first hardware prototype.
+# The final firmware selection must follow hardware inventory and license review.
 firmware-linux
 firmware-intel-graphics
 firmware-misc-nonfree
