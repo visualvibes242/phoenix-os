@@ -4,6 +4,8 @@ GTK4 application prototype for Phoenix OS.
 
 ## Current scope
 
+The display subsystem's staged design and safety boundaries are documented in [Phoenix Display Manager](../../docs/display-manager.md).
+
 - Two distinct views: **Notifications** and **Quick Controls**.
 - Phoenix dark palette and a scrollable application-window layout.
 - Notification settings button opens the existing XFCE notification settings tool.
