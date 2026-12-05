@@ -152,6 +152,73 @@ class ToolCatalog:
         return tuple(self.detect(spec.tool_id) for spec in self._tools.values())
 
 
+
+@dataclass(frozen=True)
+class ProjectAnalysis:
+    project_directory: Path
+    project_types: tuple[str, ...]
+    markers: tuple[str, ...]
+    suggested_tool_ids: tuple[str, ...]
+    notes: tuple[str, ...]
+
+
+PROJECT_MARKERS: dict[str, tuple[str, ...]] = {
+    "Python": ("pyproject.toml", "requirements.txt", "setup.py", "setup.cfg", "Pipfile", "manage.py"),
+    "Web / Node.js": ("package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock",
+                      "vite.config.js", "vite.config.ts", "next.config.js", "next.config.ts"),
+    "Git": (".git",),
+    "Conteneurisation": ("Dockerfile", "compose.yaml", "compose.yml", "docker-compose.yml"),
+    "GNS3": (".gns3",),
+    "Blender": (".blend",),
+}
+
+PROJECT_TOOL_SUGGESTIONS: dict[str, tuple[str, ...]] = {
+    "Python": ("vscode", "terminal", "python", "git"),
+    "Web / Node.js": ("vscode", "terminal", "node", "git"),
+    "Git": ("terminal", "git"),
+    "Conteneurisation": ("terminal", "vscode"),
+    "GNS3": ("gns3", "wireshark", "terminal"),
+    "Blender": ("blender",),
+}
+
+
+def analyze_project_directory(path: str | Path) -> ProjectAnalysis:
+    """Inspect only immediate entry names; never reads, executes, or changes project files."""
+    project = validate_project_directory(path)
+    try:
+        names = {entry.name for entry in project.iterdir()}
+    except OSError as exc:
+        raise ValueError("Project directory cannot be inspected") from exc
+
+    detected: list[str] = []
+    markers: list[str] = []
+    suggestions: list[str] = []
+    for project_type, candidates in PROJECT_MARKERS.items():
+        matched = [name for name in candidates if name in names]
+        if matched:
+            detected.append(project_type)
+            markers.extend(matched)
+            for tool_id in PROJECT_TOOL_SUGGESTIONS[project_type]:
+                if tool_id not in suggestions:
+                    suggestions.append(tool_id)
+
+    notes: list[str] = []
+    if "package.json" in names:
+        notes.append("Le manifeste package.json a été repéré ; ses scripts et dépendances n'ont pas été lus.")
+    if ".git" in names:
+        notes.append("Un dépôt Git semble présent ; son état et ses modifications n'ont pas été consultés.")
+    if not detected:
+        notes.append("Aucun marqueur reconnu à la racine ; le dossier reste utilisable comme projet générique.")
+
+    return ProjectAnalysis(
+        project_directory=project,
+        project_types=tuple(detected),
+        markers=tuple(markers),
+        suggested_tool_ids=tuple(suggestions),
+        notes=tuple(notes),
+    )
+
+
 def validate_project_directory(path: str | Path) -> Path:
     """Resolve an existing project directory; never create or execute anything."""
     if not isinstance(path, (str, Path)) or not str(path).strip():
