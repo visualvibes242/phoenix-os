@@ -1,0 +1,40 @@
+name: Screen Mask unit tests
+
+on:
+  push:
+    branches:
+      - docs/project-foundation
+    paths:
+      - "applications/phoenix-control-center/screen-mask.py"
+      - "applications/phoenix-control-center/screen_mask_core.py"
+      - "tests/test_screen_mask_core.py"
+      - ".github/workflows/screen-mask-tests.yml"
+  pull_request:
+    paths:
+      - "applications/phoenix-control-center/screen-mask.py"
+      - "applications/phoenix-control-center/screen_mask_core.py"
+      - "tests/test_screen_mask_core.py"
+      - ".github/workflows/screen-mask-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  geometry-and-ewmh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile Python sources
+        run: |
+          python -m py_compile \
+            applications/phoenix-control-center/screen-mask.py \
+            applications/phoenix-control-center/screen_mask_core.py \
+            tests/test_screen_mask_core.py
+      - name: Run geometry and EWMH unit tests
+        run: python -m unittest discover -s tests -p "test_screen_mask_core.py" -v
