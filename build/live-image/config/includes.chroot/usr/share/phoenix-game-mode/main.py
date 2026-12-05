@@ -200,8 +200,6 @@ class GamingMode(Gtk.Application):
         window.present()
         self._load_selected_profile()
         self._refresh_performance_capabilities()
-        if self.performance_session.has_pending_session():
-            GLib.idle_add(self._offer_pending_performance_recovery)
         self._refresh_metrics()
         GLib.timeout_add_seconds(2, self._refresh_metrics)
 
@@ -306,11 +304,7 @@ class GamingMode(Gtk.Application):
     def _on_restore_performance_clicked(self, _button):
         self._confirm_performance_recovery()
 
-    def _offer_pending_performance_recovery(self):
-        self._confirm_performance_recovery(startup=True)
-        return GLib.SOURCE_REMOVE
-
-    def _confirm_performance_recovery(self, startup=False):
+    def _confirm_performance_recovery(self):
         inspection = self.performance_session.inspect_pending_session()
         if inspection["status"] == "none":
             self.widgets["status"].set_text("Aucune récupération en attente.")
@@ -339,8 +333,7 @@ class GamingMode(Gtk.Application):
             transient_for=self.window, modal=True,
             message_type=Gtk.MessageType.WARNING,
             buttons=Gtk.ButtonsType.CANCEL,
-            text=("Récupération d’une session interrompue"
-                  if startup else "Confirmer la restauration"))
+            text="Confirmer la restauration")
         dialog.set_secondary_text(message)
         dialog.add_button("Restaurer les valeurs sûres", Gtk.ResponseType.ACCEPT)
         dialog.connect("response", self._on_performance_recovery_response)
