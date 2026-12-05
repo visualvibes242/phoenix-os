@@ -142,7 +142,8 @@ class PhoenixCodeMode(Gtk.Application):
         for key, other in self.nav_buttons.items():
             if key != page_name:
                 other.set_active(False)
-        self.content_stack.set_visible_child_name(page_name)
+        if self.content_stack is not None:
+            self.content_stack.set_visible_child_name(page_name)
 
     def _show_page(self, name):
         self.nav_buttons[name].set_active(True)
