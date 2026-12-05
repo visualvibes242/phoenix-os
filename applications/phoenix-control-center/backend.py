@@ -470,6 +470,45 @@ def read_display_status():
         return {"ok": False, "error": str(error), "outputs": [], "backlights": []}
 
 
+
+def analyze_screen_crop(output_name, crop_width, crop_height, offset_x=0, offset_y=0):
+    """Validate a proposed desktop crop rectangle without changing XRandR state."""
+    if not isinstance(output_name, str) or not output_name:
+        return {"ok": False, "error": "Select a connected display first."}
+    try:
+        width, height = int(crop_width), int(crop_height)
+        x, y = int(offset_x), int(offset_y)
+    except (TypeError, ValueError):
+        return {"ok": False, "error": "Width, height and offsets must be whole numbers."}
+    if width <= 0 or height <= 0 or x < 0 or y < 0:
+        return {"ok": False, "error": "Width and height must be positive; offsets cannot be negative."}
+    status = read_display_status()
+    if not status.get("ok"):
+        return {"ok": False, "error": status.get("error", "Display inventory unavailable.")}
+    output = next((item for item in status["outputs"] if item["name"] == output_name), None)
+    if output is None:
+        return {"ok": False, "error": "The selected display is no longer connected."}
+    match = re.fullmatch(r"(\d+)x(\d+)", output.get("current_mode", ""))
+    if not match:
+        return {"ok": False, "error": "The selected display has no active mode."}
+    native_width, native_height = int(match.group(1)), int(match.group(2))
+    if output.get("rotation") in {"left", "right"}:
+        native_width, native_height = native_height, native_width
+    if x + width > native_width or y + height > native_height:
+        return {"ok": False, "error": f"The rectangle exceeds the current display bounds ({native_width} × {native_height}).", "display_width": native_width, "display_height": native_height}
+    retained = (width * height) / (native_width * native_height) * 100
+    return {
+        "ok": True, "output": output_name,
+        "display_width": native_width, "display_height": native_height,
+        "x": x, "y": y, "width": width, "height": height,
+        "right_remaining": native_width - (x + width),
+        "bottom_remaining": native_height - (y + height),
+        "retained_percent": round(retained, 1),
+        "applied": False,
+        "message": "Geometry validated only. No display setting was changed.",
+    }
+
+
 BACKLIGHT_MIN_PERCENT = 5
 BACKLIGHT_MAX_PERCENT = 100
 BACKLIGHT_TIMEOUT_SECONDS = 3
