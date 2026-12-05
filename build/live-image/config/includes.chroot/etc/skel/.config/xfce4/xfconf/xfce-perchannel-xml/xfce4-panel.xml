@@ -21,6 +21,7 @@
         <value type="int" value="3"/>
         <value type="int" value="4"/>
         <value type="int" value="5"/>
+        <value type="int" value="6"/>
       </property>
     </property>
   </property>
@@ -53,5 +54,10 @@
       <property name="show-frame" type="bool" value="false"/>
     </property>
     <property name="plugin-5" type="string" value="notification-plugin"/>
+    <property name="plugin-6" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="phoenix-game-mode.desktop"/>
+      </property>
+    </property>
   </property>
 </channel>
