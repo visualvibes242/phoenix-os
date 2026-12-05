@@ -113,7 +113,12 @@
 - [ ] A disconnected output or unavailable original mode is handled without applying a change.
 - [ ] A second display remains unchanged when one output is adjusted.
 - [ ] A rollback failure is not reported as a successful restoration.
-- [ ] Screen Cropper is not considered validated by VM tests; test its behavior on the physical target only after a safe design is approved.
+- [ ] Screen Cropper rejects non-integer, zero, negative and out-of-bounds rectangle dimensions.
+- [ ] Screen Cropper accounts for left/right output rotation when computing logical bounds.
+- [ ] Screen Cropper reports remaining right/bottom margins and retained area correctly.
+- [ ] Screen Cropper analysis does not execute xrandr or change any display setting.
+- [ ] Screen Cropper remains available as geometry-only analysis when a physical crop method is unsupported.
+- [ ] No Apply control is added until an XRandR crop strategy and independent rollback have been tested on supported hardware.
 
 ## H. Contrôles rapides — fonctions futures
 
