@@ -25,9 +25,8 @@ class CustomWorkspaceStoreTests(unittest.TestCase):
             store.save_profile(profile, valid)
             with self.assertRaises(ValueError):
                 store.save_profile(profile, valid)
-            invalid = WorkspaceSpec("Bad ID", "Profil", "Description", ("git",))
             with self.assertRaises(ValueError):
-                store.save_profile(invalid, valid)
+                WorkspaceSpec("Bad ID", "Profil", "Description", ("git",))
 
     def test_cannot_override_builtin_profile_ids(self):
         with tempfile.TemporaryDirectory() as directory:
