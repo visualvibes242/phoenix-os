@@ -1,0 +1,16 @@
+# Phoenix OS Xfwm4 theme — quiet, compact window decorations.
+active_color=#202630
+inactive_color=#202630
+active_text_color=#E8EDF3
+inactive_text_color=#AAB4C0
+active_border_color=#3A4552
+inactive_border_color=#303B49
+show_app_icon=true
+button_offset=4
+button_spacing=4
+full_width_title=true
+title_vertical_offset=1
+title_horizontal_offset=8
+title_shadow_active=false
+title_shadow_inactive=false
+button_layout=O|HMC
