@@ -259,11 +259,37 @@ class GamingMode(Gtk.Application):
         root.append(note)
         scroll.set_child(root)
         window.set_child(scroll)
+
+        shortcuts = Gtk.Label(
+            label="Raccourcis : Ctrl+S · Enregistrer le profil    Ctrl+Entrée · Lancer le jeu",
+            xalign=0, wrap=True)
+        shortcuts.add_css_class("muted")
+        root.append(shortcuts)
+
+        self._register_keyboard_shortcuts()
         window.present()
         self._load_selected_profile()
         self._refresh_performance_capabilities()
         self._refresh_metrics()
         GLib.timeout_add_seconds(2, self._refresh_metrics)
+
+    def _register_keyboard_shortcuts(self):
+        """Register application-wide shortcuts through native GTK accelerators."""
+        actions = (
+            ("save-profile", "<Primary>s", self._shortcut_save_profile),
+            ("launch-game", "<Primary>Return", self._shortcut_launch_game),
+        )
+        for name, accelerator, callback in actions:
+            action = Gio.SimpleAction.new(name, None)
+            action.connect("activate", callback)
+            self.add_action(action)
+            self.set_accels_for_action("app." + name, [accelerator])
+
+    def _shortcut_save_profile(self, _action, _parameter):
+        self._save_profile(None)
+
+    def _shortcut_launch_game(self, _action, _parameter):
+        self._launch_game(None)
 
     def _set_session_state(self, state, detail=""):
         """Show only process states supported by the current launch observation."""
