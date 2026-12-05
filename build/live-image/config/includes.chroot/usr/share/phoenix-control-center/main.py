@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Phoenix Control Center: GTK4 interface for notifications and system controls."""
+import re
+
 import gi
 
 gi.require_version("Gtk", "4.0")
@@ -309,7 +311,7 @@ class PhoenixControlCenter(Gtk.Application):
         else:
             output = self._selected_display()
             mode = output.get("current_mode", "") if output else ""
-            match = __import__("re").fullmatch(r"(\\d+)x(\\d+)", mode)
+            match = re.fullmatch(r"(\d+)x(\d+)", mode)
             if not match:
                 cr.set_source_rgb(0.78, 0.82, 0.87)
                 cr.select_font_face("Sans", 0, 0)
@@ -531,6 +533,9 @@ class PhoenixControlCenter(Gtk.Application):
     def _on_display_output_selected(self, _dropdown, _property):
         if not self._building_display_ui:
             self._populate_display_modes()
+            self.crop_preview_data = None
+            if "preview" in self.crop_widgets:
+                self.crop_widgets["preview"].queue_draw()
 
     def _apply_display_change(self, _button):
         output = self._selected_display()
