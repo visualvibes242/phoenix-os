@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import argparse
 import os
-import re
 import signal
 import subprocess
 import sys
@@ -30,7 +29,6 @@ except ImportError:
     raise SystemExit(2)
 
 
-MAX_EDGE_FRACTION = 0.40
 WORKAREA_TIMEOUT_SECONDS = 3.0
 POLL_INTERVAL_SECONDS = 0.05
 ACTIVE_MODE_RE = re.compile(
@@ -150,9 +148,10 @@ def main() -> int:
         if current_desktop >= desktop_count:
             raise RuntimeError("Le bureau virtuel courant est invalide.")
         baseline = workarea_for_desktop(root, atoms, current_desktop)
-        target = expected_workarea(baseline, args.edge, args.size)
-        if target[2] <= 0 or target[3] <= 0:
-            raise RuntimeError("La zone de travail restante serait invalide.")
+        try:
+            target = expected_workarea(baseline, args.edge, args.size)
+        except ValueError as exc:
+            raise RuntimeError(str(exc)) from exc
 
         x, y, win_width, win_height = window_geometry(
             args.edge, args.size, width, height
