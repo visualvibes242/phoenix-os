@@ -25,9 +25,9 @@ The Live image configures `Super+G` (Windows key + G) in the XFCE keyboard-short
 
 ## Safety and scope
 
-- No root access, shell, CPU governor changes, process-priority changes or system-service changes.
+- No root access, shell, CPU governor changes, process-priority changes or system-service changes. The optional notification focus changes only the current user's XFCE notification preference and attempts to restore it safely.
 - No background processes are killed.
-- No notification policy is changed in this first iteration.
+- Notification focus is optional and unchecked by default. If explicitly enabled before launch, Phoenix uses XFCE Notifyd's `/do-not-disturb` setting for the game session, then restores the previous value when the session ends or the Gaming Mode window closes. If DND was already enabled, Phoenix leaves it enabled. If the user turns DND off during the session, Phoenix does not turn it back on. DND can hide notification banners broadly; Phoenix does not filter individual apps or guarantee that urgent alerts bypass DND. Notification history remains the place to review suppressed banners. If immediate banners from important apps are essential, leave this option disabled.
 - The launcher process may exit while a child game remains open; the UI explicitly reports this limitation.
 - No FPS or performance improvement is promised.
 
