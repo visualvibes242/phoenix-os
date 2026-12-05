@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Phoenix Gaming Mode — GTK4 profile launcher prototype."""
 import os
+import time
 import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gio, GLib, Gtk
@@ -31,6 +32,9 @@ class GamingMode(Gtk.Application):
         self.launcher_finished = False
         self.session_profile = None
         self.process_baseline = {}
+        self.delegated_processes = {}
+        self.steam_game_seen = False
+        self.launcher_finished_at = None
 
     def do_activate(self):
         window = Gtk.ApplicationWindow(application=self)
@@ -191,7 +195,7 @@ class GamingMode(Gtk.Application):
             self.widgets["status"].set_text("Enregistrement impossible : " + str(error))
 
     def _launch_game(self, _button):
-        if self.process is not None or self.tracked_processes:
+        if self.process is not None or self.tracked_processes or self.delegated_processes:
             self.widgets["status"].set_text(
                 "Une session lancée par Phoenix est encore active.")
             return
@@ -245,11 +249,19 @@ class GamingMode(Gtk.Application):
             delegated_matches = core.match_new_user_processes(
                 snapshot, self.process_baseline, profile.get("process_names", []),
                 os.getuid())
+        self.delegated_processes = {
+            item["pid"]: item["starttime"] for item in delegated_matches
+        }
+        if delegated_matches:
+            self.steam_game_seen = True
         if matches:
             names = ", ".join(sorted({item["matched_name"] for item in matches}))[:160]
             self.widgets["activity"].set_text(
                 "Exécutable configuré détecté dans l’arbre Phoenix : " + names)
         elif delegated_matches:
+            self.delegated_processes = {
+                item["pid"]: item["starttime"] for item in delegated_matches
+            }
             names = ", ".join(sorted({item["matched_name"] for item in delegated_matches}))[:160]
             self.widgets["activity"].set_text(
                 "Nouveau processus correspondant détecté hors arbre : " + names +
@@ -262,12 +274,24 @@ class GamingMode(Gtk.Application):
             self.widgets["activity"].set_text("Activité : lanceur actif, aucun processus enfant détecté.")
         elif details:
             self.widgets["activity"].set_text("Activité : processus associé encore actif.")
-        elif self.launcher_finished:
+        elif self.launcher_finished and not self.delegated_processes:
+            waiting_for_steam = (
+                self.session_profile == "steam" and not self.steam_game_seen
+                and self.launcher_finished_at is not None
+                and time.monotonic() - self.launcher_finished_at < 90
+            )
+            if waiting_for_steam:
+                self.widgets["activity"].set_text(
+                    "Activité : attente d’un jeu lancé par Steam (fenêtre de détection de 90 s).")
+                return GLib.SOURCE_CONTINUE
             self.widgets["activity"].set_text("Activité : session terminée.")
             self.launch_pid = None
             self.tracked_processes = {}
             self.process_baseline = {}
+            self.delegated_processes = {}
             self.session_profile = None
+            self.steam_game_seen = False
+            self.launcher_finished_at = None
             return GLib.SOURCE_REMOVE
         else:
             self.widgets["activity"].set_text("Activité : attente du premier relevé de processus…")
@@ -280,6 +304,7 @@ class GamingMode(Gtk.Application):
             status = "surveillance interrompue : " + str(error)
         self.process = None
         self.launcher_finished = True
+        self.launcher_finished_at = time.monotonic()
         self.widgets["status"].set_text(
             "Le lanceur de « " + profile_name + " » " + status +
             ". Vérification des processus enfants encore actifs.")
