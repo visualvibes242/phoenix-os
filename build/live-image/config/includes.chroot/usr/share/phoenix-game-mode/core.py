@@ -331,6 +331,49 @@ def match_new_user_processes(snapshot, baseline, configured_names, uid):
     return match_profile_processes(candidates, configured_names)
 
 
+
+def is_game_fullscreen_window(window_info, game_pids):
+    """Match an X11 fullscreen active window only to a currently tracked game PID."""
+    if not isinstance(window_info, dict) or window_info.get("fullscreen") is not True:
+        return False
+    pid = window_info.get("pid")
+    return type(pid) is int and pid > 0 and pid in set(game_pids or ())
+
+
+def read_active_window_info():
+    """Read the active X11 window PID and EWMH fullscreen state; fail closed."""
+    connection = None
+    try:
+        from Xlib import X, display
+        connection = display.Display()
+        root = connection.screen().root
+        active_atom = connection.intern_atom("_NET_ACTIVE_WINDOW")
+        active = root.get_full_property(active_atom, X.AnyPropertyType)
+        if active is None or not len(active.value):
+            return None
+        window_id = int(active.value[0])
+        if window_id == 0:
+            return None
+        window = connection.create_resource_object("window", window_id)
+        pid_atom = connection.intern_atom("_NET_WM_PID")
+        pid_property = window.get_full_property(pid_atom, X.AnyPropertyType)
+        if pid_property is None or not len(pid_property.value):
+            return None
+        state_atom = connection.intern_atom("_NET_WM_STATE")
+        state_property = window.get_full_property(state_atom, X.AnyPropertyType)
+        fullscreen_atom = connection.intern_atom("_NET_WM_STATE_FULLSCREEN")
+        states = set(int(value) for value in state_property.value) if state_property is not None else set()
+        return {"pid": int(pid_property.value[0]), "fullscreen": fullscreen_atom in states}
+    except Exception:
+        return None
+    finally:
+        if connection is not None:
+            try:
+                connection.close()
+            except Exception:
+                pass
+
+
 class XfceNotificationFocus:
     """Opt-in, reversible XFCE Do Not Disturb control for one game session."""
 
