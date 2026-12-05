@@ -647,7 +647,7 @@ class GamingMode(Gtk.Application):
             return
         result = core.terminate_process_if_identity(pid, starttime)
         messages = {
-            "signalled": ("Demande d’arrêt envoyée au lanceur. Les jeux et processus enfants ne sont pas arrêtés.", "info"),
+            "signalled": ("SIGTERM envoyé au processus racine. Les processus enfants ne sont pas ciblés.", "info"),
             "already-exited": ("Le lanceur est déjà terminé ; aucun autre processus n’a été touché.", "warning"),
             "identity-mismatch": ("Identité du processus différente ; aucun signal envoyé.", "error"),
             "unsupported": ("Arrêt sécurisé indisponible : le noyau ou Python ne fournit pas pidfd.", "error"),
