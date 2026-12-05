@@ -38,7 +38,7 @@ The display subsystem's staged design and safety boundaries are documented in [P
 - Wi-Fi network scanning, connection selection and saved-network management.
 - Choosing among multiple Bluetooth adapters or managing pairings/devices.
 - Audio profiles, per-channel balance, equalizer, effects, audio routing and advanced PipeWire graph editing.
-- Changing display resolution, orientation, refresh rate or primary output. These controls require a tested timed-confirmation/automatic-rollback mechanism first.
+- Display resolution, refresh rate and orientation can be applied through a 15-second confirmation transaction. An independent helper restores the prior mode/position/orientation if the user does not confirm. This is an early prototype and must pass the full rollback test matrix before normal use.
 - Writing backlight brightness. The current prototype only reads backlight values; authorization and hardware behavior need a separate design.
 - Screen Cropper and display-layout profiles.
 - Game Mode and power-profile integration.
@@ -57,4 +57,4 @@ From the repository root:
 python3 applications/phoenix-control-center/main.py
 ```
 
-The code and D-Bus/audio integrations have not yet been exercised in a built ISO. Runtime behavior, pactl JSON support, GTK widget compatibility, device switching, audio stream behavior, xrandr parsing and sysfs backlight detection must be verified in the VM before relying on these controls. Display controls are intentionally read-only at this stage.
+The code and D-Bus/audio integrations have not yet been exercised in a built ISO. Runtime behavior, pactl JSON support, GTK widget compatibility, device switching, audio stream behavior, xrandr parsing, timed display rollback and sysfs backlight detection must be verified in the VM before relying on these controls.
