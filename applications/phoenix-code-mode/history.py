@@ -160,7 +160,10 @@ class ProjectHistory:
             data["excluded_paths"].append(canonical)
         data["projects"] = [
             item for item in data["projects"]
-            if not self._is_within(Path(item["path"]), data["excluded_paths"])
+            if not any(
+                self._is_within(Path(item["path"]), Path(excluded))
+                for excluded in data["excluded_paths"]
+            )
         ]
         self._save(data)
 
