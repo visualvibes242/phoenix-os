@@ -65,3 +65,11 @@ python3 applications/phoenix-control-center/main.py
 ```
 
 The code and D-Bus/audio integrations have not yet been exercised in a built ISO. Runtime behavior, pactl JSON support, GTK widget compatibility, device switching, audio stream behavior, xrandr parsing, timed display rollback and sysfs backlight detection must be verified in the VM before relying on these controls.
+
+
+## Gaming Mode in Quick Controls and taskbar
+
+- The Phoenix taskbar includes a launcher for the installed Gaming Mode desktop entry.
+- Quick Controls provides a direct **Open Gaming Mode** action and reads the local CPU-governor transaction file without changing it.
+- The displayed state distinguishes active temporary tuning, pending review and unreadable recovery data. It explicitly does not claim that a game is running.
+- Starting a game, applying a performance profile and restoring CPU settings remain in the Gaming Mode application, where the existing confirmation and conflict-safe rollback flow is enforced.
