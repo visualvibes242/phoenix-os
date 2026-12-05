@@ -7,6 +7,7 @@ No shell or root helper is used.
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -445,11 +446,14 @@ def read_display_status():
                     with open(os.path.join(device_path, "max_brightness"), encoding="ascii") as handle:
                         maximum = int(handle.read().strip())
                     if maximum > 0:
+                        brightness_path = os.path.join(device_path, "brightness")
                         backlights.append({
                             "name": entry,
                             "current": current_value,
                             "maximum": maximum,
                             "percent": round(current_value * 100 / maximum),
+                            "writable": os.access(brightness_path, os.W_OK),
+                            "tool_available": shutil.which("brightnessctl") is not None,
                         })
                 except (OSError, ValueError):
                     continue
@@ -464,6 +468,50 @@ def read_display_status():
         }
     except (FileNotFoundError, subprocess.TimeoutExpired, OSError, ValueError) as error:
         return {"ok": False, "error": str(error), "outputs": [], "backlights": []}
+
+
+BACKLIGHT_MIN_PERCENT = 5
+BACKLIGHT_MAX_PERCENT = 100
+BACKLIGHT_TIMEOUT_SECONDS = 3
+
+
+def set_backlight_percent(device_name, percent):
+    """Set one detected backlight as the logged-in user, without privilege escalation."""
+    if not isinstance(device_name, str) or not re.fullmatch(r"[A-Za-z0-9_.:-]+", device_name):
+        return {"ok": False, "error": "Invalid backlight device name."}
+    try:
+        value = int(round(float(percent)))
+    except (TypeError, ValueError):
+        return {"ok": False, "error": "Brightness must be a number between 5 and 100."}
+    if not BACKLIGHT_MIN_PERCENT <= value <= BACKLIGHT_MAX_PERCENT:
+        return {"ok": False, "error": "Brightness must stay between 5% and 100%."}
+    device_path = os.path.join("/sys/class/backlight", device_name)
+    brightness_path = os.path.join(device_path, "brightness")
+    try:
+        if not os.path.isdir(device_path) or not os.path.isfile(brightness_path):
+            return {"ok": False, "error": "The selected backlight is no longer available."}
+        if not os.access(brightness_path, os.W_OK):
+            return {"ok": False, "error": "This session does not have permission to change this backlight. No privileged action was attempted."}
+        executable = shutil.which("brightnessctl")
+        if not executable:
+            return {"ok": False, "error": "brightnessctl is not installed."}
+        result = subprocess.run(
+            [executable, "-d", device_name, "set", f"{value}%"],
+            check=False, capture_output=True, text=True,
+            timeout=BACKLIGHT_TIMEOUT_SECONDS,
+        )
+        if result.returncode != 0:
+            message = result.stderr.strip() or result.stdout.strip() or "brightnessctl returned an error"
+            return {"ok": False, "error": message}
+        with open(brightness_path, encoding="ascii") as handle:
+            current = int(handle.read().strip())
+        with open(os.path.join(device_path, "max_brightness"), encoding="ascii") as handle:
+            maximum = int(handle.read().strip())
+        if maximum <= 0:
+            return {"ok": False, "error": "The backlight reported an invalid maximum value."}
+        return {"ok": True, "percent": round(current * 100 / maximum), "current": current, "maximum": maximum}
+    except (FileNotFoundError, subprocess.TimeoutExpired, OSError, ValueError) as error:
+        return {"ok": False, "error": str(error)}
 
 
 DISPLAY_CHANGE_TIMEOUT_SECONDS = 15
