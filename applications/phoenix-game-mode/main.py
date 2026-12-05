@@ -227,7 +227,7 @@ class GamingMode(Gtk.Application):
                         notification_note = " Ne pas déranger activé pour cette session."
                     else:
                         notification_note = " Ne pas déranger était déjà activé ; état conservé."
-                except (OSError, RuntimeError, Exception) as error:
+                except Exception as error:
                     notification_note = " Mode notifications non activé : " + str(error)
             self.process = Gio.Subprocess.new(argv, flags)
             self.process_baseline = {
