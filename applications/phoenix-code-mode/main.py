@@ -10,7 +10,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gio, Gtk
 
-from core import ToolCatalog, WorkspaceCatalog, launch_tool, validate_project_directory
+from core import (ToolCatalog, WorkspaceCatalog, analyze_project_directory, launch_tool, validate_project_directory)
 
 CSS = """
 window { background: #15191F; color: #E8EDF3; }
@@ -48,6 +48,7 @@ class PhoenixCodeMode(Gtk.Application):
         self.active_workspace_id = None
         self.workspace_container = None
         self.project_path: Path | None = None
+        self.analysis_container = None
         self.window = None
         self.content_stack = None
         self.status_label = None
@@ -314,11 +315,21 @@ class PhoenixCodeMode(Gtk.Application):
             "Les raccourcis d'outils utiliseront ce dossier comme argument ou répertoire de travail.",
         )
         self._add_project_label(card)
+        actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         choose = Gtk.Button(label="Parcourir les dossiers…")
         choose.add_css_class("suggested-action")
         choose.set_halign(Gtk.Align.START)
         choose.connect("clicked", self._choose_project)
-        card.append(choose)
+        actions.append(choose)
+        analyze = Gtk.Button(label="Analyser le projet")
+        analyze.set_halign(Gtk.Align.START)
+        analyze.connect("clicked", self._analyze_selected_project)
+        analyze.set_sensitive(False)
+        self.analyze_project_button = analyze
+        actions.append(analyze)
+        card.append(actions)
+        self.analysis_container = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        card.append(self.analysis_container)
         page.append(card)
         return scroll
 
@@ -392,12 +403,83 @@ class PhoenixCodeMode(Gtk.Application):
             selected = dialog.get_file()
             try:
                 self.project_path = validate_project_directory(selected.get_path())
+                if hasattr(self, 'analyze_project_button'):
+                    self.analyze_project_button.set_sensitive(True)
+                if self.analysis_container is not None:
+                    self._clear_analysis()
                 for label in self.project_labels:
                     label.set_text(str(self.project_path))
                 self._set_status("Projet sélectionné · aucun fichier exécuté")
             except (AttributeError, OSError, ValueError) as error:
                 self._set_status(f"Dossier invalide : {error}")
         dialog.destroy()
+
+
+    def _clear_analysis(self):
+        while self.analysis_container.get_first_child() is not None:
+            self.analysis_container.remove(self.analysis_container.get_first_child())
+
+    def _analyze_selected_project(self, _button):
+        if self.project_path is None:
+            self._set_status("Choisissez d'abord un dossier de projet.")
+            return
+        try:
+            analysis = analyze_project_directory(self.project_path)
+        except (OSError, ValueError) as error:
+            self._set_status(f"Analyse impossible : {error}")
+            return
+
+        self._clear_analysis()
+        title = Gtk.Label(label="Résultat de l'analyse locale", xalign=0)
+        title.add_css_class("card-title")
+        self.analysis_container.append(title)
+        detected_text = (
+            "Types détectés : " + " · ".join(analysis.project_types)
+            if analysis.project_types else "Type non reconnu · projet générique"
+        )
+        detected = Gtk.Label(label=detected_text, xalign=0, wrap=True)
+        detected.add_css_class("accent")
+        self.analysis_container.append(detected)
+
+        if analysis.markers:
+            markers = Gtk.Label(label="Marqueurs : " + ", ".join(analysis.markers),
+                                xalign=0, wrap=True)
+            markers.add_css_class("muted")
+            self.analysis_container.append(markers)
+
+        suggestion_title = Gtk.Label(label="Outils suggérés", xalign=0)
+        suggestion_title.add_css_class("card-title")
+        self.analysis_container.append(suggestion_title)
+        if not analysis.suggested_tool_ids:
+            empty = Gtk.Label(label="Aucune suggestion spécifique pour ce dossier.", xalign=0)
+            empty.add_css_class("muted")
+            self.analysis_container.append(empty)
+
+        for tool_id in analysis.suggested_tool_ids:
+            spec = self.catalog.get(tool_id)
+            available = self.catalog.detect(tool_id)
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            name = Gtk.Label(label=spec.name, xalign=0)
+            name.set_hexpand(True)
+            status = Gtk.Label(label="Disponible" if available.available else "Absent", xalign=1)
+            status.add_css_class("status-ok" if available.available else "status-missing")
+            row.append(name)
+            row.append(status)
+            if available.available and tool_id in GUI_LAUNCHABLE:
+                launch = Gtk.Button(label="Ouvrir")
+                launch.connect("clicked", self._launch_by_id, tool_id)
+                row.append(launch)
+            self.analysis_container.append(row)
+
+        for note in analysis.notes:
+            label = Gtk.Label(label=note, xalign=0, wrap=True)
+            label.add_css_class("muted")
+            self.analysis_container.append(label)
+
+        self._set_status(
+            f"Analyse terminée · {len(analysis.project_types)} type(s) détecté(s) · "
+            "aucun fichier lu, exécuté ou modifié"
+        )
 
     def refresh_tools(self):
         checked = 0
