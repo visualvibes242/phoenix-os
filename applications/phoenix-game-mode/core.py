@@ -765,7 +765,9 @@ class CpuGovernorSession:
                 conflicts.append("entrée-invalide")
                 continue
             cpu, original, target = entry.get("cpu"), entry.get("original"), entry.get("target")
-            if original not in PERFORMANCE_GOVERNORS or target not in PERFORMANCE_GOVERNORS:
+            if (not isinstance(original, str) or not isinstance(target, str)
+                    or original not in PERFORMANCE_GOVERNORS
+                    or target not in PERFORMANCE_GOVERNORS):
                 conflicts.append(str(cpu))
                 continue
             try:
