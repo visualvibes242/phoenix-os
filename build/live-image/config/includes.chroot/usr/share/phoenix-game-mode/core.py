@@ -1,6 +1,7 @@
 """Safe, dependency-light helpers for Phoenix Gaming Mode."""
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -664,24 +665,22 @@ def build_performance_plan(profile_id, capabilities):
         else:
             warnings.append("Power Profiles Daemon présent mais état actif non vérifié ; aucune action proposée.")
     elif backend == "cpufreq":
-        writable = [cpu for cpu in capabilities.get("cpufreq", [])
-                    if cpu.get("writable")]
-        if writable:
-            governor = {"balanced": "schedutil", "performance": "performance",
-                        "economy": "powersave"}[profile_id]
-            supported = [cpu for cpu in writable
-                         if governor in cpu.get("available", [])]
-            if supported:
-                actions.append({
-                    "backend": backend, "operation": "select-governor",
-                    "target": governor,
-                    "cpus": [cpu["cpu"] for cpu in supported],
-                    "requires_confirmation": True,
-                })
-            else:
-                warnings.append("Aucun gouverneur adapté et accessible pour ce profil.")
+        cpus = capabilities.get("cpufreq", [])
+        governor = {"balanced": "schedutil", "performance": "performance",
+                    "economy": "powersave"}[profile_id]
+        if not cpus:
+            warnings.append("Aucune interface cpufreq détectée.")
+        elif any(not cpu.get("writable") for cpu in cpus):
+            warnings.append("Au moins une interface CPU n’est pas accessible en écriture ; application globale refusée.")
+        elif any(governor not in cpu.get("available", []) for cpu in cpus):
+            warnings.append("Le gouverneur demandé n’est pas disponible sur tous les CPU ; application globale refusée.")
         else:
-            warnings.append("Aucun réglage cpufreq accessible en écriture.")
+            actions.append({
+                "backend": backend, "operation": "select-governor",
+                "target": governor,
+                "cpus": [cpu["cpu"] for cpu in cpus],
+                "requires_confirmation": True,
+            })
     else:
         warnings.append("Aucune interface de gestion des performances détectée.")
     if capabilities.get("power_profiles", {}).get("available") and backend == "cpufreq":
@@ -690,3 +689,183 @@ def build_performance_plan(profile_id, capabilities):
         "profile": profile_id, "actions": actions, "warnings": warnings,
         "apply_supported": False, "advisory_only": True,
     }
+
+
+PERFORMANCE_GOVERNORS = {"performance", "powersave", "schedutil", "ondemand",
+                         "conservative", "userspace"}
+
+
+def performance_state_path_from_env(env=None):
+    env = os.environ if env is None else env
+    base = env.get("XDG_STATE_HOME") or str(
+        Path(env.get("HOME", str(Path.home()))) / ".local" / "state")
+    return str(Path(base) / "phoenix-os" / "gaming-mode-performance.json")
+
+
+class CpuGovernorSession:
+    """Apply a user-confirmed cpufreq governor and restore it conservatively."""
+
+    def __init__(self, state_path, sys_root="/sys", access=os.access, which=shutil.which):
+        self.state_path = Path(state_path)
+        self.sys_root = Path(sys_root)
+        self.access = access
+        self.which = which
+
+    def _governor_path(self, cpu):
+        if not isinstance(cpu, str) or not re.fullmatch(r"cpu[0-9]+", cpu):
+            raise ValueError("Identifiant CPU invalide.")
+        return self.sys_root / "devices/system/cpu" / cpu / "cpufreq" / "scaling_governor"
+
+    def _write_state(self, state):
+        self.state_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        fd, temporary = tempfile.mkstemp(
+            prefix=".phoenix-performance-", dir=self.state_path.parent, text=True)
+        try:
+            os.fchmod(fd, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                json.dump(state, handle, ensure_ascii=True, indent=2)
+                handle.write("\n")
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temporary, self.state_path)
+            try:
+                os.chmod(self.state_path, 0o600)
+            except OSError:
+                pass
+        finally:
+            try:
+                os.unlink(temporary)
+            except FileNotFoundError:
+                pass
+
+    def has_pending_session(self):
+        return self.state_path.exists()
+
+    def apply(self, profile_id):
+        if profile_id not in PERFORMANCE_PROFILES:
+            raise ValueError("Profil de performances inconnu.")
+        if self.has_pending_session():
+            raise RuntimeError("Une session de performances précédente doit d’abord être restaurée.")
+        capabilities = detect_performance_capabilities(
+            str(self.sys_root), access=self.access, which=self.which)
+        if capabilities.get("selected_backend") != "cpufreq":
+            raise RuntimeError("Application indisponible : seul le backend cpufreq est pris en charge ici.")
+        plan = build_performance_plan(profile_id, capabilities)
+        if not plan["actions"]:
+            raise RuntimeError("Aucun gouverneur compatible et accessible pour ce profil.")
+        action = plan["actions"][0]
+        if action.get("backend") != "cpufreq" or action.get("operation") != "select-governor":
+            raise RuntimeError("Plan de performances non pris en charge.")
+        target = action.get("target")
+        if target not in PERFORMANCE_GOVERNORS:
+            raise RuntimeError("Gouverneur cible non autorisé.")
+        entries = []
+        for cpu in action.get("cpus", []):
+            path = self._governor_path(cpu)
+            available_path = path.with_name("scaling_available_governors")
+            if not path.is_file() or not available_path.is_file():
+                raise RuntimeError("Interface cpufreq disparue pendant la vérification.")
+            if not self.access(path, os.W_OK):
+                raise PermissionError("Écriture cpufreq non autorisée pour " + cpu + ".")
+            available = available_path.read_text(encoding="ascii").split()
+            if target not in available:
+                continue
+            original = path.read_text(encoding="ascii").strip()
+            if original not in available or original not in PERFORMANCE_GOVERNORS:
+                raise RuntimeError("Gouverneur actuel non reconnu pour " + cpu + ".")
+            if original != target:
+                entries.append({
+                    "cpu": cpu, "original": original, "target": target,
+                })
+        if not entries:
+            return {"status": "unchanged", "restored": 0, "conflicts": []}
+
+        state = {"version": 1, "status": "prepared", "profile": profile_id,
+                 "backend": "cpufreq", "entries": entries}
+        self._write_state(state)
+        applied = []
+        try:
+            for entry in entries:
+                path = self._governor_path(entry["cpu"])
+                if path.read_text(encoding="ascii").strip() != entry["original"]:
+                    raise RuntimeError("Le gouverneur de " + entry["cpu"] +
+                                       " a changé avant application ; opération annulée.")
+                path.write_text(entry["target"] + "\n", encoding="ascii")
+                if path.read_text(encoding="ascii").strip() != entry["target"]:
+                    raise RuntimeError("La vérification après écriture a échoué pour " + entry["cpu"] + ".")
+                applied.append(entry)
+            state["status"] = "active"
+            self._write_state(state)
+            return {"status": "active", "applied": len(applied), "conflicts": []}
+        except Exception:
+            # Roll back only values that still equal Phoenix's requested target.
+            conflicts = []
+            for entry in reversed(entries):
+                path = self._governor_path(entry["cpu"])
+                try:
+                    current = path.read_text(encoding="ascii").strip()
+                    if current == entry["target"]:
+                        path.write_text(entry["original"] + "\n", encoding="ascii")
+                    elif current != entry["original"]:
+                        conflicts.append(entry["cpu"])
+                except OSError:
+                    conflicts.append(entry["cpu"])
+            state["status"] = "needs-review" if conflicts else "rolled-back"
+            state["conflicts"] = conflicts
+            self._write_state(state)
+            if not conflicts:
+                self.state_path.unlink(missing_ok=True)
+            raise
+
+    def restore(self):
+        if not self.state_path.is_file():
+            return {"status": "nothing-to-restore", "restored": 0, "conflicts": []}
+        try:
+            state = json.loads(self.state_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as error:
+            raise RuntimeError("État de restauration illisible ; fichier conservé.") from error
+        if (not isinstance(state, dict) or state.get("version") != 1
+                or state.get("backend") != "cpufreq"
+                or not isinstance(state.get("entries"), list)):
+            raise RuntimeError("État de restauration non reconnu ; fichier conservé.")
+        restored = 0
+        conflicts = []
+        for entry in reversed(state["entries"]):
+            if not isinstance(entry, dict):
+                conflicts.append("entrée-invalide")
+                continue
+            cpu = entry.get("cpu")
+            original = entry.get("original")
+            target = entry.get("target")
+            if (original not in PERFORMANCE_GOVERNORS or
+                    target not in PERFORMANCE_GOVERNORS):
+                conflicts.append(str(cpu))
+                continue
+            path = self._governor_path(cpu)
+            try:
+                current = path.read_text(encoding="ascii").strip()
+                if current == target:
+                    if not self.access(path, os.W_OK):
+                        conflicts.append(cpu)
+                        continue
+                    path.write_text(original + "\n", encoding="ascii")
+                    if path.read_text(encoding="ascii").strip() != original:
+                        conflicts.append(cpu)
+                    else:
+                        restored += 1
+                elif current == original:
+                    # Already restored (e.g. interrupted rollback).
+                    continue
+                else:
+                    # A user or another service changed it; never overwrite that choice.
+                    conflicts.append(cpu)
+            except OSError:
+                conflicts.append(cpu)
+        if conflicts:
+            state["status"] = "needs-review"
+            state["conflicts"] = conflicts
+            self._write_state(state)
+            return {"status": "needs-review", "restored": restored,
+                    "conflicts": conflicts}
+        self.state_path.unlink(missing_ok=True)
+        return {"status": "restored", "restored": restored, "conflicts": []}
