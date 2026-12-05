@@ -38,9 +38,13 @@ class GamingMode(Gtk.Application):
         self.notification_focus = core.XfceNotificationFocus()
         self.fullscreen_focus_requested = False
         self.fullscreen_focus = core.FullscreenNotificationFocus(self.notification_focus)
+        self.performance_session = core.CpuGovernorSession(
+            core.performance_state_path_from_env())
+        self.window = None
 
     def do_activate(self):
         window = Gtk.ApplicationWindow(application=self)
+        self.window = window
         window.set_title("Phoenix Gaming Mode")
         window.set_default_size(620, 600)
         css = Gtk.CssProvider()
@@ -96,6 +100,18 @@ class GamingMode(Gtk.Application):
             label="Détection des capacités énergétiques…", xalign=0, wrap=True)
         self.widgets["performance_capabilities"].add_css_class("muted")
         performance_card.append(self.widgets["performance_capabilities"])
+        performance_actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self.widgets["apply_performance"] = Gtk.Button(
+            label="Appliquer pour cette session…")
+        self.widgets["apply_performance"].connect(
+            "clicked", self._on_apply_performance_clicked)
+        self.widgets["restore_performance"] = Gtk.Button(
+            label="Restaurer les réglages")
+        self.widgets["restore_performance"].connect(
+            "clicked", self._on_restore_performance_clicked)
+        performance_actions.append(self.widgets["apply_performance"])
+        performance_actions.append(self.widgets["restore_performance"])
+        performance_card.append(performance_actions)
         root.append(performance_card)
 
         card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
@@ -225,7 +241,86 @@ class GamingMode(Gtk.Application):
         else:
             message += "Aucune action sûre identifiée pour ce profil."
         message += " Aucun changement appliqué."
+        if self.performance_session.has_pending_session():
+            message += " Une restauration est en attente."
         self.widgets["performance_capabilities"].set_text(message)
+        can_apply = (capabilities["selected_backend"] == "cpufreq"
+                     and bool(plan["actions"])
+                     and not self.performance_session.has_pending_session()
+                     and self.launch_pid is None)
+        self.widgets["apply_performance"].set_sensitive(can_apply)
+        self.widgets["restore_performance"].set_sensitive(
+            self.performance_session.has_pending_session())
+
+    def _on_apply_performance_clicked(self, _button):
+        if self.launch_pid is not None:
+            self.widgets["status"].set_text(
+                "Arrête le jeu avant de modifier le profil énergétique.")
+            return
+        profile_id = self._selected_performance_profile()
+        plan = core.build_performance_plan(
+            profile_id, getattr(self, "performance_capabilities", {}))
+        if not plan["actions"] or plan["actions"][0].get("backend") != "cpufreq":
+            self.widgets["status"].set_text(
+                "Aucune optimisation cpufreq vérifiée n’est disponible.")
+            return
+        action = plan["actions"][0]
+        message = (
+            "Phoenix va modifier le gouverneur CPU sur "
+            + ", ".join(action.get("cpus", [])) + " : "
+            + action.get("target", "") + ".\n\n"
+            "Les valeurs originales seront sauvegardées. Elles seront restaurées "
+            "à la fin de la session ou à la fermeture de Gaming Mode. "
+            "Si un autre programme ou toi-même changez le réglage entre-temps, "
+            "Phoenix ne l’écrasera pas. Continuer ?"
+        )
+        dialog = Gtk.MessageDialog(
+            transient_for=self.window, modal=True,
+            message_type=Gtk.MessageType.WARNING,
+            buttons=Gtk.ButtonsType.CANCEL,
+            text="Confirmer l’optimisation temporaire")
+        dialog.set_secondary_text(message)
+        dialog.add_button("Appliquer", Gtk.ResponseType.ACCEPT)
+        dialog.connect("response", self._on_apply_performance_response, profile_id)
+        dialog.present()
+
+    def _on_apply_performance_response(self, dialog, response, profile_id):
+        dialog.destroy()
+        if response != Gtk.ResponseType.ACCEPT:
+            return
+        try:
+            result = self.performance_session.apply(profile_id)
+            if result["status"] == "active":
+                self.widgets["status"].set_text(
+                    "Optimisation temporaire appliquée. Les réglages seront restaurés à la fin de la session.")
+            else:
+                self.widgets["status"].set_text(
+                    "Le système utilise déjà le réglage demandé ; aucune modification nécessaire.")
+        except (OSError, ValueError, RuntimeError) as error:
+            self.widgets["status"].set_text(
+                "Optimisation non appliquée : " + str(error))
+        self._refresh_performance_capabilities()
+
+    def _on_restore_performance_clicked(self, _button):
+        self._restore_performance_session()
+
+    def _restore_performance_session(self):
+        try:
+            result = self.performance_session.restore()
+            if result["status"] == "needs-review":
+                self.widgets["status"].set_text(
+                    "Restauration partielle : réglages modifiés ailleurs préservés. Vérification requise pour : "
+                    + ", ".join(result["conflicts"]))
+            elif result["status"] == "restored":
+                self.widgets["status"].set_text(
+                    "Réglages CPU précédents restaurés.")
+            else:
+                self.widgets["status"].set_text(
+                    "Aucun réglage temporaire à restaurer.")
+        except (OSError, ValueError, RuntimeError) as error:
+            self.widgets["status"].set_text(
+                "Restauration impossible ; état conservé : " + str(error))
+        self._refresh_performance_capabilities()
 
     def _selected_performance_profile(self):
         selected = self.widgets["performance_dropdown"].get_selected()
@@ -431,6 +526,8 @@ class GamingMode(Gtk.Application):
                 self.widgets["status"].set_text(
                     "Session terminée. Le réglage Ne pas déranger n’a pas pu être restauré automatiquement.")
             self.widgets["activity"].set_text("Activité : session terminée.")
+            if self.performance_session.has_pending_session():
+                self._restore_performance_session()
             self.fullscreen_focus_requested = False
             self.launch_pid = None
             self.tracked_processes = {}
@@ -439,6 +536,7 @@ class GamingMode(Gtk.Application):
             self.session_profile = None
             self.steam_game_seen = False
             self.launcher_finished_at = None
+            self._refresh_performance_capabilities()
             return GLib.SOURCE_REMOVE
         else:
             self.widgets["activity"].set_text("Activité : attente du premier relevé de processus…")
@@ -447,6 +545,11 @@ class GamingMode(Gtk.Application):
         # Never leave an opt-in notification change behind if the UI closes.
         self.fullscreen_focus.stop()
         self.fullscreen_focus_requested = False
+        if self.performance_session.has_pending_session():
+            try:
+                self.performance_session.restore()
+            except (OSError, ValueError, RuntimeError):
+                pass
         Gtk.Application.do_shutdown(self)
 
     def _on_process_finished(self, process, result, profile_name):
