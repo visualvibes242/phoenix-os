@@ -11,7 +11,8 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Gio, GLib, Gtk
 
 from core import (ToolCatalog, WorkspaceCatalog, WorkspaceSpec, DEFAULT_WORKSPACES, analyze_project_directory, inspect_project_environment, build_preparation_actions, start_preparation, launch_tool, validate_project_directory)
-from history import ProjectHistory\nfrom custom_profiles import CustomWorkspaceStore
+from history import ProjectHistory
+from custom_profiles import CustomWorkspaceStore
 
 CSS = """
 window { background: #15191F; color: #E8EDF3; }
