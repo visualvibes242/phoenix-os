@@ -285,11 +285,11 @@ class GamingMode(Gtk.Application):
             self.tracked_processes = {}
             self.launcher_finished = False
             self.session_profile = profile["id"]
+            self.widgets["status"].set_text(
+                "Lanceur de « " + profile["name"] + " » démarré. Surveillance de son arbre de processus." + notification_note)
             self._refresh_activity()
             GLib.timeout_add_seconds(1, self._refresh_activity)
             self.process.wait_async(None, self._on_process_finished, profile["name"])
-            self.widgets["status"].set_text(
-                "Lanceur de « " + profile["name"] + " » démarré. Surveillance de son arbre de processus." + notification_note)
         except (ValueError, GLib.Error, OSError) as error:
             self.notification_focus.restore()
             self.process = None
