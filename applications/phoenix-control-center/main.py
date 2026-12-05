@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Phoenix Control Center: GTK4 interface for notifications and system controls."""
+import json
+import os
 import re
+from pathlib import Path
 
 import gi
 
@@ -52,6 +55,7 @@ class PhoenixControlCenter(Gtk.Application):
         self.crop_preview_data = None
         self.dnd_switch = None
         self._updating_dnd_switch = False
+        self.gaming_mode_status = None
 
     def do_activate(self):
         window = Gtk.ApplicationWindow(application=self)
@@ -155,6 +159,23 @@ class PhoenixControlCenter(Gtk.Application):
         refresh.set_halign(Gtk.Align.START)
         refresh.connect("clicked", lambda _button: self.refresh_status())
         page.append(refresh)
+
+        gaming_card = self._card(
+            "gaming-mode", "Gaming Mode",
+            "Open the game launcher and performance profiles. The status below reflects "
+            "the saved CPU-tuning transaction, not whether a game is currently running.",
+            "Checking Gaming Mode state…",
+        )
+        self.gaming_mode_status = self.status_labels["gaming-mode"]
+        gaming_button = Gtk.Button(label="Open Gaming Mode")
+        gaming_button.set_halign(Gtk.Align.START)
+        gaming_button.add_css_class("suggested-action")
+        gaming_button.connect(
+            "clicked", self._launch,
+            ["python3", "/usr/share/phoenix-game-mode/main.py"],
+        )
+        gaming_card.append(gaming_button)
+        page.append(gaming_card)
 
         # Two compact, equal-width tiles for the most frequently used radios.
         grid = Gtk.Grid()
@@ -742,6 +763,43 @@ class PhoenixControlCenter(Gtk.Application):
         self._refresh_audio_widgets(audio)
         self._refresh_display_status()
         self._refresh_notification_status()
+        self._refresh_gaming_mode_status()
+
+    def _refresh_gaming_mode_status(self):
+        state_home = os.environ.get("XDG_STATE_HOME") or str(
+            Path(os.environ.get("HOME", str(Path.home()))) / ".local" / "state"
+        )
+        state_path = Path(state_home) / "phoenix-os" / "gaming-mode-performance.json"
+        if not state_path.exists():
+            self.gaming_mode_status.set_text(
+                "No temporary CPU tuning is awaiting restoration."
+            )
+            return
+        try:
+            state = json.loads(state_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            self.gaming_mode_status.set_text(
+                "Recovery state is unreadable; the file has been preserved."
+            )
+            return
+        if (not isinstance(state, dict) or state.get("version") != 1
+                or state.get("backend") != "cpufreq"
+                or not isinstance(state.get("entries"), list)):
+            self.gaming_mode_status.set_text(
+                "Unrecognized recovery state; no system setting was changed."
+            )
+            return
+        status = state.get("status")
+        count = len(state["entries"])
+        if status == "active":
+            message = f"Temporary CPU tuning active · {count} CPU interface(s) recorded."
+        elif status == "needs-review":
+            message = "Restoration needs review · external changes were preserved."
+        elif status == "prepared":
+            message = "A performance change was interrupted; recovery may be needed."
+        else:
+            message = "A recovery record exists · open Gaming Mode to review it."
+        self.gaming_mode_status.set_text(message)
 
     def _refresh_notification_status(self):
         state = backend.read_do_not_disturb()
