@@ -8,6 +8,7 @@ The display subsystem's staged design and safety boundaries are documented in [P
 
 - Two distinct views: **Notifications** and **Quick Controls**.
 - Phoenix dark palette and a scrollable application-window layout.
+- **Quick Controls layout:** Wi-Fi and Bluetooth are presented as two equal-width, compact tiles; audio and display remain full-width sections because they contain device selectors, sliders and safety explanations. No decorative dashboard cards or fake state toggles.
 - Notification settings button opens the existing XFCE notification settings tool.
 - **Do Not Disturb:** reads and changes XFCE Notify Daemon's `/do-not-disturb` Xfconf property as the logged-in user; the UI reflects the actual stored state and reports missing services or authorization errors.
 - Notification history remains owned by the XFCE notification panel plugin; the Control Center explains where to review it rather than displaying fabricated or duplicated history.
