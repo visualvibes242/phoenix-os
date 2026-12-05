@@ -1,0 +1,82 @@
+/* Phoenix OS GTK 4 theme — shared palette, minimal decoration. */
+@define-color phoenix_bg #15191F;
+@define-color phoenix_surface #202630;
+@define-color phoenix_elevated #303B49;
+@define-color phoenix_text #E8EDF3;
+@define-color phoenix_muted #AAB4C0;
+@define-color phoenix_accent #F08A36;
+@define-color phoenix_border #3A4552;
+
+window, .background {
+  color: @phoenix_text;
+  background-color: @phoenix_bg;
+}
+
+headerbar, .titlebar, .toolbar {
+  color: @phoenix_text;
+  background-color: @phoenix_surface;
+  box-shadow: none;
+  border-color: @phoenix_border;
+}
+
+button {
+  color: @phoenix_text;
+  background-image: none;
+  background-color: @phoenix_elevated;
+  border: 1px solid @phoenix_border;
+  border-radius: 7px;
+  box-shadow: none;
+  padding: 6px 10px;
+}
+
+button:hover { background-color: #394656; }
+button:active, button:checked {
+  background-color: #414E5D;
+  border-color: @phoenix_accent;
+}
+button.suggested-action {
+  color: #171B20;
+  background-color: @phoenix_accent;
+  border-color: @phoenix_accent;
+}
+
+entry, spinbutton, dropdown, combobox {
+  color: @phoenix_text;
+  background-color: #191F27;
+  border: 1px solid @phoenix_border;
+  border-radius: 6px;
+  padding: 6px 8px;
+  caret-color: @phoenix_accent;
+}
+entry:focus, spinbutton:focus { border-color: @phoenix_accent; }
+
+popover, menu {
+  color: @phoenix_text;
+  background-color: @phoenix_surface;
+  border: 1px solid @phoenix_border;
+}
+
+listview, columnview, row, .view {
+  color: @phoenix_text;
+  background-color: @phoenix_surface;
+}
+
+selection, row:selected {
+  color: @phoenix_text;
+  background-color: alpha(@phoenix_accent, 0.32);
+}
+
+check:checked, radio:checked, progressbar progress, scale highlight {
+  color: #171B20;
+  background-color: @phoenix_accent;
+}
+
+scrollbar slider {
+  background-color: alpha(@phoenix_muted, 0.38);
+  border-radius: 8px;
+}
+tooltip {
+  color: @phoenix_text;
+  background-color: @phoenix_elevated;
+  border: 1px solid @phoenix_border;
+}
