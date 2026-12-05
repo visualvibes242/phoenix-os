@@ -9,7 +9,7 @@ import re
 MAX_EDGE_FRACTION = 0.40
 EDGES = ("left", "right", "top", "bottom")
 ACTIVE_MODE_RE = re.compile(
-    r"^\S+ connected(?: primary)?\s+(\d+)x(\d+)\+(-?\d+)\+(-?\d+)",
+    r"^\S+ connected(?: primary)?\s+(\d+)x(\d+)([+-]\d+)([+-]\d+)",
     re.MULTILINE,
 )
 
