@@ -30,10 +30,19 @@ class ToolSettingsStoreTests(unittest.TestCase):
     def test_rejects_shell_control_characters_and_bad_quotes(self):
         with tempfile.TemporaryDirectory() as directory:
             store = ToolSettingsStore(Path(directory) / "settings.json")
-            for arguments in ("--flag\nmalicious", "--flag; rm -rf /", "'unterminated"):
+            for arguments in ("--flag\nmalicious", "'unterminated"):
                 with self.subTest(arguments=arguments):
                     with self.assertRaises(ValueError):
                         store.set("python", "vscode", arguments, "")
+
+    def test_shell_metacharacters_remain_plain_arguments(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ToolSettingsStore(Path(directory) / "settings.json")
+            store.set("python", "vscode", "--flag; rm -rf /", "")
+            self.assertEqual(
+                store.get("python", "vscode")["arguments"],
+                ["--flag;", "rm", "-rf", "/"],
+            )
 
     def test_rejects_too_many_or_long_arguments(self):
         with tempfile.TemporaryDirectory() as directory:
