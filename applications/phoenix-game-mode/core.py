@@ -106,3 +106,82 @@ def config_path_from_env(env=None):
     env = os.environ if env is None else env
     base = env.get("XDG_CONFIG_HOME") or str(Path(env.get("HOME", str(Path.home()))) / ".config")
     return str(Path(base) / "phoenix-os" / "gaming-mode.json")
+
+
+def parse_cpu_counters(stat_text):
+    """Return aggregate CPU counters from the first /proc/stat cpu line."""
+    first = next((line for line in stat_text.splitlines() if line.startswith("cpu ")), None)
+    if first is None:
+        raise ValueError("Compteurs CPU indisponibles.")
+    values = [int(value) for value in first.split()[1:]]
+    if len(values) < 4:
+        raise ValueError("Compteurs CPU incomplets.")
+    idle = values[3] + (values[4] if len(values) > 4 else 0)
+    return sum(values), idle
+
+
+def calculate_cpu_percent(previous, current):
+    """Calculate CPU utilization between two aggregate counter samples."""
+    if previous is None:
+        return None
+    previous_total, previous_idle = previous
+    current_total, current_idle = current
+    total_delta = current_total - previous_total
+    idle_delta = current_idle - previous_idle
+    if total_delta <= 0 or idle_delta < 0:
+        return None
+    return round(max(0.0, min(100.0, (total_delta - idle_delta) * 100.0 / total_delta)), 1)
+
+
+def parse_memory_status(meminfo_text):
+    """Return used and total memory in MiB using /proc/meminfo."""
+    values = {}
+    for line in meminfo_text.splitlines():
+        key, separator, remainder = line.partition(":")
+        if separator:
+            parts = remainder.strip().split()
+            if parts and parts[0].isdigit():
+                values[key] = int(parts[0])
+    total = values.get("MemTotal")
+    available = values.get("MemAvailable")
+    if total is None or available is None or total <= 0:
+        raise ValueError("Informations mémoire indisponibles.")
+    used = max(0, total - available)
+    return {
+        "used_mib": round(used / 1024),
+        "total_mib": round(total / 1024),
+        "percent": round(used * 100.0 / total, 1),
+    }
+
+
+def read_temperature_celsius(sys_root="/sys"):
+    """Read available thermal-zone and hwmon temperatures; return the maximum."""
+    root = Path(sys_root)
+    readings = []
+    candidates = list(root.glob("class/thermal/thermal_zone*/temp"))
+    candidates.extend(root.glob("class/hwmon/hwmon*/temp*_input"))
+    for candidate in candidates:
+        try:
+            raw = candidate.read_text(encoding="ascii").strip()
+            value = float(raw)
+            # Linux thermal sysfs normally reports millidegrees Celsius.
+            if value > 1000:
+                value /= 1000.0
+            if -20.0 <= value <= 150.0:
+                readings.append(value)
+        except (OSError, ValueError):
+            continue
+    return round(max(readings), 1) if readings else None
+
+
+def read_system_metrics(previous_cpu=None, proc_root="/proc", sys_root="/sys"):
+    """Read lightweight Linux CPU, RAM and thermal metrics without extra dependencies."""
+    proc = Path(proc_root)
+    current_cpu = parse_cpu_counters((proc / "stat").read_text(encoding="ascii"))
+    memory = parse_memory_status((proc / "meminfo").read_text(encoding="ascii"))
+    return {
+        "cpu_percent": calculate_cpu_percent(previous_cpu, current_cpu),
+        "cpu_counters": current_cpu,
+        "memory": memory,
+        "temperature_c": read_temperature_celsius(sys_root),
+    }
