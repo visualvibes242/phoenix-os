@@ -371,14 +371,14 @@ def read_display_status():
         current = None
         for line in result.stdout.splitlines():
             header = re.match(
-                r"^(\\S+)\\s+connected(?:\\s+(primary))?(?:\\s+(\\d+x\\d+\\+\\d+\\+\\d+))?",
+                r"^(\S+)\s+connected(?:\s+(primary))?(?:\s+(\d+x\d+\+\d+\+\d+))?",
                 line,
             )
             if header:
                 if current is not None:
                     outputs.append(current)
                 geometry = header.group(3) or ""
-                mode_match = re.match(r"(\\d+x\\d+)\\+(\\d+)\\+(\\d+)", geometry)
+                mode_match = re.match(r"(\d+x\d+)\+(\d+)\+(\d+)", geometry)
                 current = {
                     "name": header.group(1),
                     "primary": bool(header.group(2)),
@@ -394,13 +394,13 @@ def read_display_status():
 
             if current is None:
                 continue
-            mode_line = re.match(r"^\\s+(\\d+x\\d+)\\s+(.+)$", line)
+            mode_line = re.match(r"^\s+(\d+x\d+)\s+(.+)$", line)
             if not mode_line:
                 continue
             flags = mode_line.group(2).split()
             rates = []
             for token in flags:
-                rate_match = re.fullmatch(r"(\\d+(?:\\.\\d+)?)([*+]*)", token)
+                rate_match = re.fullmatch(r"(\d+(?:\.\d+)?)([*+]*)", token)
                 if rate_match:
                     rates.append({
                         "hz": float(rate_match.group(1)),
