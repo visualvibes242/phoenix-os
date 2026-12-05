@@ -15,14 +15,29 @@ La direction est définie dans [le système visuel Phoenix](../../docs/design-sy
 
 Les icônes Phoenix utilisent un tracé vectoriel simple, des extrémités arrondies, une épaisseur constante de 2,4 px et une vue 48×48. Le gris ardoise `#AAB4C0` domine ; l'orange `#F08A36` n'apparaît que sur un détail utile. Aucun dégradé, halo, ombre, volume 3D, emoji ou flamme décorative. Les noms non fournis héritent d'Adwaita : mieux vaut un fallback cohérent qu'un pictogramme inventé et illisible.
 
-Le jeu initial couvre quelques actions, applications Phoenix, emplacements, périphériques et états. Il ne prétend pas remplacer toutes les icônes du bureau.
+## Menu Démarrer Phoenix et barre des tâches
 
-## Menu et navigation
+Le prototype conserve **Whisker Menu** et le panneau XFCE, plutôt que de réimplémenter des composants système.
 
-Le prototype utilise Whisker Menu avec recherche, catégories, favoris réorganisables et applications récentes. Son moteur ne constitue pas encore la recherche globale Phoenix. Le centre de notifications Phoenix et ses contrôles rapides restent à développer.
+- Bouton Phoenix compact avec icône de grille ; le nom reste accessible via l'infobulle.
+- Recherche intégrée et catégories fournies par Whisker.
+- Favoris initiaux : gestionnaire de fichiers, terminal, paramètres XFCE, Phoenix Control Center et Phoenix Gaming Mode.
+- Applications ouvertes représentées par des icônes sans libellés pour garder une barre compacte.
+- Zone de notification et horloge à droite.
+- Dimensions initiales : barre de 48 px, icônes de 24 px, menu 560×500 px.
 
-## État et validation
+Le thème GTK Phoenix applique une surface sombre et des états de survol/sélection discrets au panneau et au menu. La géométrie et le rendu du centrage doivent être vérifiés sur l'ISO ; la configuration ne prouve pas encore le résultat visuel.
 
-Les fichiers de thème et la sélection dans le profil Live sont intégrés. Les icônes et curseurs Adwaita restent le fallback pour les noms non couverts et pour le pointeur.
+## Notifications et contrôles rapides
 
-**À tester sur l'ISO :** chargement des thèmes, rendu des icônes à 16/22/24/48 px, lisibilité sur fond clair et sombre, cohérence des applications et consommation mémoire. L'intégration des fichiers ne vaut pas validation visuelle en session XFCE.
+Le prototype s'appuie sur XFCE Notify Daemon et son plugin d'historique. L'interface Phoenix finale conservera deux onglets distincts : **Notifications** et **Contrôles rapides**. Ces deux onglets et leurs bascules système restent à développer.
+
+## Validation et limites
+
+- Le menu utilise toujours le moteur et la structure Whisker ; nous personnalisons sa configuration et son thème, pas son code interne.
+- Les icônes absentes du thème Phoenix utilisent Adwaita.
+- Le menu, les favoris et la barre doivent être vérifiés dans une session Debian 13 XFCE.
+- Le rendu à 1366×768, le centrage, le comportement avec plusieurs fenêtres et les infobulles restent à tester.
+- La recherche globale, le centre de notifications Phoenix et le thème clair restent à développer.
+
+Ne pas déclarer un rendu comme validé avant la construction et le test de l'ISO.
