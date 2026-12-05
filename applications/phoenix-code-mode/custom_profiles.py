@@ -123,7 +123,12 @@ class CustomWorkspaceStore:
                 "name": item.name,
                 "description": item.description,
                 "tool_ids": list(item.tool_ids),
-            } for item in profiles],
+            } for item in profiles],,
+            "tool_settings": (
+                tool_settings_store.export_for_profiles(
+                    {item.workspace_id for item in profiles}
+                ) if tool_settings_store is not None else {}
+            )
         }
         target.parent.mkdir(parents=True, exist_ok=True)
         fd, temporary = tempfile.mkstemp(prefix=".phoenix-profiles-", dir=target.parent)
