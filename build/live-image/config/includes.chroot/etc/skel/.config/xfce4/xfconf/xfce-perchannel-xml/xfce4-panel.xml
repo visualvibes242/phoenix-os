@@ -4,7 +4,7 @@
   <property name="panels" type="array">
     <value type="int" value="1"/>
     <property name="panel-1" type="empty">
-      <!-- Centered bottom dock; dimensions and placement require visual validation. -->
+      <!-- Compact centered bottom taskbar; final geometry requires ISO validation. -->
       <property name="position" type="string" value="p=10;x=0;y=0"/>
       <property name="length" type="uint" value="55"/>
       <property name="length-adjust" type="bool" value="true"/>
@@ -27,8 +27,8 @@
   <property name="plugins" type="empty">
     <property name="plugin-1" type="string" value="whiskermenu">
       <property name="button-title" type="string" value="Phoenix"/>
-      <property name="button-icon" type="string" value="xfce4-panel-menu"/>
-      <property name="show-button-title" type="bool" value="true"/>
+      <property name="button-icon" type="string" value="view-grid"/>
+      <property name="show-button-title" type="bool" value="false"/>
       <property name="show-menu-icons" type="bool" value="true"/>
       <property name="show-button-icon" type="bool" value="true"/>
       <property name="show-tooltips" type="bool" value="true"/>
