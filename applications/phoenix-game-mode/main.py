@@ -45,6 +45,7 @@ class GamingMode(Gtk.Application):
         self.widgets = {}
         self.previous_cpu = None
         self.launch_pid = None
+        self.launch_starttime = None
         self.session_state = "inactive"
         self.tracked_processes = {}
         self.launcher_finished = False
@@ -241,6 +242,15 @@ class GamingMode(Gtk.Application):
             label="Aucun jeu ou lanceur suivi par Phoenix.", xalign=0, wrap=True)
         self.widgets["session_detail"].add_css_class("muted")
         session_card.append(self.widgets["session_detail"])
+        self.widgets["stop_launcher"] = Gtk.Button(label="Arrêter le lanceur…")
+        self.widgets["stop_launcher"].set_sensitive(False)
+        self.widgets["stop_launcher"].connect("clicked", self._on_stop_launcher_clicked)
+        session_card.append(self.widgets["stop_launcher"])
+        stop_help = Gtk.Label(
+            label="Cette action ne ferme pas le jeu ni ses processus enfants. Indisponible pour Steam, dont le lanceur peut être le client déjà ouvert.",
+            xalign=0, wrap=True)
+        stop_help.add_css_class("muted")
+        session_card.append(stop_help)
         root.append(session_card)
 
         self.widgets["status"] = Gtk.Label(
@@ -589,6 +599,65 @@ class GamingMode(Gtk.Application):
                 self.widgets["status"].set_text(
                     "Sortie du plein écran : restauration Ne pas déranger à vérifier.")
 
+    def _update_stop_launcher_sensitivity(self):
+        button = self.widgets.get("stop_launcher")
+        if button is None:
+            return
+        button.set_sensitive(
+            self.launch_pid is not None
+            and self.launch_starttime is not None
+            and self.process is not None
+            and not self.launcher_finished
+            and self.session_profile != "steam"
+        )
+
+    def _on_stop_launcher_clicked(self, _button):
+        if (self.launch_pid is None or self.launch_starttime is None
+                or self.process is None or self.launcher_finished
+                or self.session_profile == "steam"):
+            self._set_status(
+                "Arrêt indisponible : aucun lanceur non-Steam encore vérifié.",
+                "warning")
+            self._update_stop_launcher_sensitivity()
+            return
+        pid = self.launch_pid
+        starttime = self.launch_starttime
+        self._present_confirmation(
+            "Arrêter ce lanceur ?",
+            "Phoenix enverra SIGTERM uniquement au processus lanceur qu’il a démarré "
+            "et dont l’identité sera revérifiée. Le jeu et les processus enfants ne "
+            "seront pas arrêtés ; ils peuvent continuer à fonctionner. Continuer ?",
+            "Envoyer SIGTERM",
+            self._on_stop_launcher_response,
+            pid,
+            starttime,
+        )
+
+    def _on_stop_launcher_response(self, dialog, response, pid, starttime):
+        dialog.destroy()
+        if response != Gtk.ResponseType.ACCEPT:
+            return
+        if (pid != self.launch_pid or starttime != self.launch_starttime
+                or self.process is None or self.launcher_finished):
+            self._set_status(
+                "Arrêt annulé : le lanceur suivi a changé ou s’est déjà terminé.",
+                "warning")
+            self._update_stop_launcher_sensitivity()
+            return
+        result = core.terminate_process_if_identity(pid, starttime)
+        messages = {
+            "signalled": ("Demande d’arrêt envoyée au lanceur. Les jeux et processus enfants ne sont pas arrêtés.", "info"),
+            "already-exited": ("Le lanceur est déjà terminé ; aucun autre processus n’a été touché.", "warning"),
+            "identity-mismatch": ("Identité du processus différente ; aucun signal envoyé.", "error"),
+            "unsupported": ("Arrêt sécurisé indisponible : le noyau ou Python ne fournit pas pidfd.", "error"),
+            "unavailable": ("Impossible de vérifier le processus ; aucun signal envoyé.", "error"),
+            "signal-failed": ("Le signal n’a pas pu être envoyé ; aucun autre processus n’a été touché.", "error"),
+            "invalid-identity": ("Identité du lanceur invalide ; aucun signal envoyé.", "error"),
+        }
+        message, tone = messages.get(result, ("Arrêt sécurisé refusé ; aucun autre processus n’a été touché.", "error"))
+        self._set_status(message, tone)
+        self._update_stop_launcher_sensitivity()
+
     def _launch_game(self, _button):
         if self.process is not None or self.tracked_processes or self.delegated_processes:
             self.widgets["status"].set_text(
@@ -623,9 +692,12 @@ class GamingMode(Gtk.Application):
                 pid: item["starttime"] for pid, item in baseline_snapshot.items()
             }
             self.launch_pid = int(self.process.get_identifier())
+            launched = core.read_process_snapshot().get(self.launch_pid)
+            self.launch_starttime = launched["starttime"] if launched else None
             self.tracked_processes = {}
             self.launcher_finished = False
             self.session_profile = profile["id"]
+            self._update_stop_launcher_sensitivity()
             self._set_session_state("preparing", "Lanceur « " + profile["name"] + " » démarré ; aucun jeu confirmé pour le moment.")
             self._set_status("Lanceur démarré. Surveillance des processus." + notification_note, "info")
             self._refresh_activity()
@@ -634,6 +706,9 @@ class GamingMode(Gtk.Application):
         except (ValueError, GLib.Error, OSError) as error:
             self.notification_focus.restore()
             self.process = None
+            self.launch_pid = None
+            self.launch_starttime = None
+            self._update_stop_launcher_sensitivity()
             self._set_session_state("inactive")
             self._set_status("Impossible de lancer : " + str(error), "error")
 
@@ -719,6 +794,7 @@ class GamingMode(Gtk.Application):
                 self._restore_performance_session()
             self.fullscreen_focus_requested = False
             self.launch_pid = None
+            self.launch_starttime = None
             self.tracked_processes = {}
             self.process_baseline = {}
             self.delegated_processes = {}
@@ -759,6 +835,7 @@ class GamingMode(Gtk.Application):
                 "Lanceur « " + profile_name + " » " + status + " ; vérification des processus associés.")
         self.launcher_finished = True
         self.launcher_finished_at = time.monotonic()
+        self._update_stop_launcher_sensitivity()
         self.widgets["status"].set_text(
             "Le lanceur de « " + profile_name + " » " + status +
             ". Vérification des processus enfants encore actifs.")
