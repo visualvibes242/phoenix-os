@@ -257,7 +257,7 @@ class PhoenixControlCenter(Gtk.Application):
         heading.add_css_class("card-title")
         card.append(heading)
         card.append(Gtk.Label(
-            label="Define a usable rectangle inside the current display. This prototype checks geometry only; it does not crop the physical signal or change your display.",
+            label="Define a usable rectangle inside the current display. The schematic preview marks the retained area in orange and the excluded area in grey; it is not a live screenshot and does not crop the physical signal or change your display.",
             xalign=0, wrap=True,
         ))
         grid = Gtk.Grid(column_spacing=10, row_spacing=8)
