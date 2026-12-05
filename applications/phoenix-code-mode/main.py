@@ -10,7 +10,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gio, Gtk
 
-from core import (ToolCatalog, WorkspaceCatalog, analyze_project_directory, launch_tool, validate_project_directory)
+from core import (ToolCatalog, WorkspaceCatalog, analyze_project_directory, inspect_project_environment, launch_tool, validate_project_directory)
 
 CSS = """
 window { background: #15191F; color: #E8EDF3; }
@@ -49,6 +49,7 @@ class PhoenixCodeMode(Gtk.Application):
         self.workspace_container = None
         self.project_path: Path | None = None
         self.analysis_container = None
+        self.environment_container = None
         self.window = None
         self.content_stack = None
         self.status_label = None
@@ -327,9 +328,17 @@ class PhoenixCodeMode(Gtk.Application):
         analyze.set_sensitive(False)
         self.analyze_project_button = analyze
         actions.append(analyze)
+        inspect = Gtk.Button(label="Vérifier les environnements")
+        inspect.set_halign(Gtk.Align.START)
+        inspect.connect("clicked", self._inspect_selected_environment)
+        inspect.set_sensitive(False)
+        self.inspect_environment_button = inspect
+        actions.append(inspect)
         card.append(actions)
         self.analysis_container = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         card.append(self.analysis_container)
+        self.environment_container = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        card.append(self.environment_container)
         page.append(card)
         return scroll
 
@@ -405,6 +414,7 @@ class PhoenixCodeMode(Gtk.Application):
                 self.project_path = validate_project_directory(selected.get_path())
                 if hasattr(self, 'analyze_project_button'):
                     self.analyze_project_button.set_sensitive(True)
+                    self.inspect_environment_button.set_sensitive(True)
                 if self.analysis_container is not None:
                     self._clear_analysis()
                 for label in self.project_labels:
@@ -480,6 +490,56 @@ class PhoenixCodeMode(Gtk.Application):
             f"Analyse terminée · {len(analysis.project_types)} type(s) détecté(s) · "
             "aucun fichier lu, exécuté ou modifié"
         )
+
+
+    def _inspect_selected_environment(self, _button):
+        if self.project_path is None:
+            self._set_status("Choisissez d'abord un dossier de projet.")
+            return
+        while self.environment_container.get_first_child() is not None:
+            self.environment_container.remove(self.environment_container.get_first_child())
+        try:
+            result = inspect_project_environment(self.project_path)
+        except (OSError, ValueError) as error:
+            self._set_status(f"Vérification impossible : {error}")
+            return
+
+        heading = Gtk.Label(label="Environnements et versions", xalign=0)
+        heading.add_css_class("card-title")
+        self.environment_container.append(heading)
+        for label, value in (
+            ("Python", result.python_version or "Indisponible"),
+            ("Node.js", result.node_version or "Indisponible"),
+            ("npm", result.npm_version or "Indisponible"),
+            ("Manifeste Python", result.python_manifest or "Non détecté"),
+            ("Environnement Python", result.python_environment or "Aucun détecté"),
+            ("Manifeste Node.js", result.node_manifest or "Non détecté"),
+            ("Fichier de verrouillage", result.node_lockfile or "Aucun détecté"),
+            ("node_modules", "Présent" if result.node_modules_present else "Absent"),
+        ):
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            name = Gtk.Label(label=label, xalign=0)
+            name.set_hexpand(True)
+            value_label = Gtk.Label(label=value, xalign=1, wrap=True)
+            value_label.add_css_class("muted")
+            row.append(name)
+            row.append(value_label)
+            self.environment_container.append(row)
+
+        recommendation_heading = Gtk.Label(label="Préparation recommandée", xalign=0)
+        recommendation_heading.add_css_class("card-title")
+        self.environment_container.append(recommendation_heading)
+        for recommendation in result.recommendations:
+            note = Gtk.Label(label=recommendation, xalign=0, wrap=True)
+            note.add_css_class("muted")
+            self.environment_container.append(note)
+        safety = Gtk.Label(
+            label="Vérification en lecture seule : aucune dépendance installée, aucun fichier modifié et aucun script de projet exécuté.",
+            xalign=0, wrap=True,
+        )
+        safety.add_css_class("status-ok")
+        self.environment_container.append(safety)
+        self._set_status("Environnements vérifiés · aucune installation ni modification effectuée")
 
     def refresh_tools(self):
         checked = 0
