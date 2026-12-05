@@ -8,6 +8,8 @@ mesa-utils
 mesa-vulkan-drivers
 intel-media-va-driver
 bluez
+brightnessctl
+brightness-udev
 pipewire
 pipewire-audio
 pipewire-pulse
