@@ -314,6 +314,50 @@ class GamingModeCoreTests(unittest.TestCase):
             snapshot, {}, [], {30: 300})
         self.assertEqual(result, {30})
 
+    def test_performance_policy_keeps_requested_profile_when_metrics_are_safe(self):
+        result = core.evaluate_performance_policy(
+            "performance",
+            {"temperature_c": 70, "memory": {"percent": 60}})
+        self.assertEqual(result["requested_profile"], "performance")
+        self.assertEqual(result["suggested_profile"], "performance")
+        self.assertEqual(result["thermal_state"], "normal")
+        self.assertEqual(result["warnings"], [])
+        self.assertTrue(result["advisory_only"])
+
+    def test_performance_policy_recommends_economy_at_high_temperature(self):
+        result = core.evaluate_performance_policy(
+            "performance",
+            {"temperature_c": 87, "memory": {"percent": 60}})
+        self.assertEqual(result["suggested_profile"], "economy")
+        self.assertEqual(result["thermal_state"], "hot")
+        self.assertTrue(any("Température élevée" in item for item in result["warnings"]))
+
+    def test_performance_policy_marks_critical_temperature(self):
+        result = core.evaluate_performance_policy(
+            "balanced",
+            {"temperature_c": 96, "memory": {"percent": 60}})
+        self.assertEqual(result["suggested_profile"], "economy")
+        self.assertEqual(result["thermal_state"], "critical")
+
+    def test_performance_policy_warns_about_memory_pressure(self):
+        result = core.evaluate_performance_policy(
+            "balanced",
+            {"temperature_c": None, "memory": {"percent": 96}})
+        self.assertEqual(result["suggested_profile"], "balanced")
+        self.assertTrue(any("Mémoire presque saturée" in item for item in result["warnings"]))
+
+    def test_performance_policy_handles_missing_or_invalid_sensors(self):
+        result = core.evaluate_performance_policy(
+            "economy",
+            {"temperature_c": None, "memory": {"percent": "indisponible"}})
+        self.assertEqual(result["thermal_state"], "unknown")
+        self.assertEqual(result["warnings"], [])
+        self.assertEqual(result["suggested_profile"], "economy")
+
+    def test_performance_policy_rejects_unknown_profile(self):
+        with self.assertRaises(ValueError):
+            core.evaluate_performance_policy("turbo", {})
+
     def test_fullscreen_window_matches_only_tracked_game_pid(self):
         info = {"pid": 42, "fullscreen": True}
         self.assertTrue(core.is_game_fullscreen_window(info, {42, 43}))
