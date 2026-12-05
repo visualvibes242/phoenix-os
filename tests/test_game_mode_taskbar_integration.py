@@ -62,5 +62,21 @@ class GamingModeTaskbarIntegrationTests(unittest.TestCase):
         )
 
 
+    def test_gaming_session_states_are_explicit_and_game_requires_process_confirmation(self):
+        source = (ROOT / "applications/phoenix-game-mode/main.py").read_text(encoding="utf-8")
+        for state in ("inactive", "preparing", "running", "closing", "finished"):
+            self.assertIn('"{}":'.format(state), source)
+        self.assertIn('self._set_session_state("running", "Jeu confirmé dans l’arbre de processus Phoenix : " + names)', source)
+        self.assertIn('self._set_session_state("running", "Processus de jeu correspondant détecté après le lancement Steam : "', source)
+        self.assertIn('self._set_session_state("preparing", "Lanceur actif ; aucun processus de jeu confirmé.")', source)
+        self.assertIn('self._set_session_state("closing"', source)
+        self.assertIn('self._set_session_state("finished"', source)
+
+    def test_live_gaming_mode_source_matches_application_source(self):
+        source = ROOT / "applications/phoenix-game-mode/main.py"
+        live = ROOT / "build/live-image/config/includes.chroot/usr/share/phoenix-game-mode/main.py"
+        self.assertEqual(source.read_text(encoding="utf-8"), live.read_text(encoding="utf-8"))
+
+
 if __name__ == "__main__":
     unittest.main()
