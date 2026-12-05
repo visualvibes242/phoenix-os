@@ -31,6 +31,7 @@ class GamingMode(Gtk.Application):
         self.launcher_finished = False
         self.session_profile = None
         self.process_baseline = {}
+        self.delegated_processes = {}
 
     def do_activate(self):
         window = Gtk.ApplicationWindow(application=self)
@@ -191,7 +192,7 @@ class GamingMode(Gtk.Application):
             self.widgets["status"].set_text("Enregistrement impossible : " + str(error))
 
     def _launch_game(self, _button):
-        if self.process is not None or self.tracked_processes:
+        if self.process is not None or self.tracked_processes or self.delegated_processes:
             self.widgets["status"].set_text(
                 "Une session lancée par Phoenix est encore active.")
             return
@@ -250,6 +251,9 @@ class GamingMode(Gtk.Application):
             self.widgets["activity"].set_text(
                 "Exécutable configuré détecté dans l’arbre Phoenix : " + names)
         elif delegated_matches:
+            self.delegated_processes = {
+                item["pid"]: item["starttime"] for item in delegated_matches
+            }
             names = ", ".join(sorted({item["matched_name"] for item in delegated_matches}))[:160]
             self.widgets["activity"].set_text(
                 "Nouveau processus correspondant détecté hors arbre : " + names +
@@ -262,11 +266,12 @@ class GamingMode(Gtk.Application):
             self.widgets["activity"].set_text("Activité : lanceur actif, aucun processus enfant détecté.")
         elif details:
             self.widgets["activity"].set_text("Activité : processus associé encore actif.")
-        elif self.launcher_finished:
+        elif self.launcher_finished and not self.delegated_processes:
             self.widgets["activity"].set_text("Activité : session terminée.")
             self.launch_pid = None
             self.tracked_processes = {}
             self.process_baseline = {}
+            self.delegated_processes = {}
             self.session_profile = None
             return GLib.SOURCE_REMOVE
         else:
