@@ -42,6 +42,7 @@ Une première application GTK4 est ajoutée au système Live :
 - Le panneau audio liste les sorties et entrées, permet de choisir le périphérique par défaut, de régler le volume et le mute, et de gérer le volume/mute des applications en lecture.
 - Les commandes audio utilisent `pactl` dans la session utilisateur via la compatibilité PulseAudio de PipeWire.
 - Aucun `sudo`, shell administrateur ou helper privilégié personnalisé n'est utilisé.
+- Le gestionnaire d'écran liste les rétroéclairages sysfs ; la luminosité peut être appliquée via `brightnessctl` uniquement si les permissions de la session le permettent, avec une plage de 5 à 100 %.
 - Le prototype Bluetooth agit sur le premier adaptateur détecté ; la sélection multi-adaptateur reste à faire.
 - Les profils audio avancés, l'égaliseur, les effets, la luminosité et Game Mode ne sont pas implémentés.
 - Les paquets `python3-gi`, `gir1.2-gtk-4.0`, `bluez` et `pulseaudio-utils` fournissent les dépendances de l'application.
