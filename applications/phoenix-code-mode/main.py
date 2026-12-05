@@ -418,8 +418,17 @@ class PhoenixCodeMode(Gtk.Application):
         if response != Gtk.ResponseType.ACCEPT or target is None or target.get_path() is None:
             return
         try:
-            count = self.custom_profile_store.export_profiles(target.get_path())
-            self._set_status(f"{count} profil(s) exporté(s) dans {target.get_path()}")
+            count = self.custom_profile_store.export_profiles(
+                target.get_path(), self.tool_settings_store
+            )
+            settings_count = sum(
+                len(items) for items in self.tool_settings_store.export_for_profiles(
+                    {item.workspace_id for item in self.custom_profile_store.list_profiles()}
+                ).values()
+            )
+            self._set_status(
+                f"{count} profil(s) et {settings_count} réglage(s) exportés dans {target.get_path()}"
+            )
         except (OSError, ValueError) as error:
             self._set_status(f"Export impossible : {error}")
 
@@ -437,8 +446,10 @@ class PhoenixCodeMode(Gtk.Application):
             return
         source_path = source.get_path()
         try:
-            profiles = self.custom_profile_store.preview_import(
-                source_path, {item.tool_id for item in self.catalog.list_tools()}
+            profiles, imported_settings = self.custom_profile_store.preview_import_bundle(
+                source_path,
+                {item.tool_id for item in self.catalog.list_tools()},
+                self.tool_settings_store,
             )
         except (OSError, ValueError) as error:
             self._set_status(f"Import refusé : {error}")
@@ -450,9 +461,13 @@ class PhoenixCodeMode(Gtk.Application):
             buttons=Gtk.ButtonsType.NONE,
             text=f"Importer {len(profiles)} profil(s) ?",
         )
+        settings_count = len(imported_settings)
         confirmation.set_secondary_text(
-            f"{names}\n\nLes profils existants ne seront jamais remplacés. "
-            "En cas de conflit, l'importation entière sera refusée."
+            f"{names}\n\n{settings_count} réglage(s) d'outil seront également importés. "
+            "Les profils et réglages existants ne seront jamais remplacés. "
+            "En cas de conflit ou de donnée invalide, l'importation entière sera refusée. "
+            "Les dossiers de travail absents sur cet ordinateur seront conservés comme chemins "
+            "personnalisés ; modifie-les dans les paramètres si nécessaire."
         )
         confirmation.add_button("Annuler", Gtk.ResponseType.CANCEL)
         confirmation.add_button("Importer", Gtk.ResponseType.ACCEPT)
@@ -468,12 +483,14 @@ class PhoenixCodeMode(Gtk.Application):
             return
         try:
             count = self.custom_profile_store.import_profiles(
-                source_path, {item.tool_id for item in self.catalog.list_tools()}
+                source_path,
+                {item.tool_id for item in self.catalog.list_tools()},
+                self.tool_settings_store,
             )
             self._reload_workspace_catalog()
             self._render_workspace_profiles()
             self._render_custom_profiles()
-            self._set_status(f"{count} profil(s) importé(s) avec succès.")
+            self._set_status(f"{count} profil(s) et leurs réglages compatibles importés avec succès.")
         except (OSError, ValueError) as error:
             self._set_status(f"Import refusé : {error}")
 
