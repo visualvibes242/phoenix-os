@@ -44,6 +44,7 @@ class GamingMode(Gtk.Application):
         self.process = None
         self.widgets = {}
         self.previous_cpu = None
+        self.previous_gpu = {}
         self.launch_pid = None
         self.launch_starttime = None
         self.session_state = "inactive"
@@ -125,6 +126,32 @@ class GamingMode(Gtk.Application):
             xalign=0, wrap=True)
         self.widgets["metrics_note"].add_css_class("muted")
         root.append(self.widgets["metrics_note"])
+
+
+        gpu_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        gpu_card.add_css_class("card")
+        gpu_heading = Gtk.Label(label="GPU & GRAPHISMES", xalign=0)
+        gpu_heading.add_css_class("eyebrow")
+        gpu_card.append(gpu_heading)
+        for key, label in (
+            ("gpu_identity", "Périphérique et pilote"),
+            ("gpu_activity", "Activité des moteurs"),
+            ("gpu_memory", "Mémoire graphique exposée"),
+        ):
+            row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
+            row_label = Gtk.Label(label=label, xalign=0)
+            row_label.add_css_class("muted")
+            self.widgets[key] = Gtk.Label(label="Détection…", xalign=0, wrap=True)
+            self.widgets[key].add_css_class("metric-value")
+            row.append(row_label)
+            row.append(self.widgets[key])
+            gpu_card.append(row)
+        self.widgets["gpu_note"] = Gtk.Label(
+            label="Les GPU intégrés partagent la mémoire système. Les compteurs et la mémoire affichés dépendent du pilote ; une donnée absente ne signifie pas que le GPU est inactif.",
+            xalign=0, wrap=True)
+        self.widgets["gpu_note"].add_css_class("muted")
+        gpu_card.append(self.widgets["gpu_note"])
+        root.append(gpu_card)
 
         performance_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         performance_card.add_css_class("card")
@@ -281,7 +308,9 @@ class GamingMode(Gtk.Application):
         self._load_selected_profile()
         self._refresh_performance_capabilities()
         self._refresh_metrics()
+        self._refresh_gpu_metrics()
         GLib.timeout_add_seconds(2, self._refresh_metrics)
+        GLib.timeout_add_seconds(2, self._refresh_gpu_metrics)
 
     def _register_keyboard_shortcuts(self):
         """Register application-wide shortcuts through native GTK accelerators."""
@@ -373,6 +402,49 @@ class GamingMode(Gtk.Application):
         except (OSError, ValueError) as error:
             self.widgets["metrics_note"].set_text("Mesures indisponibles : " + str(error))
         return GLib.SOURCE_CONTINUE
+
+    def _refresh_gpu_metrics(self):
+        try:
+            status = core.read_gpu_status(previous=self.previous_gpu)
+            self.previous_gpu = status["next_sample"]
+            if not status["detected"]:
+                self.widgets["gpu_identity"].set_text("Aucun périphérique DRM détecté")
+                self.widgets["gpu_activity"].set_text("Compteurs indisponibles")
+                self.widgets["gpu_memory"].set_text("Non exposée par le pilote")
+                self.widgets["gpu_note"].set_text(
+                    "Aucun périphérique DRM détecté. Cela peut signaler un pilote absent ou une interface non exposée ; ce n’est pas une preuve d’absence de GPU.")
+                return GLib.SOURCE_CONTINUE
+            descriptions, activities, memories = [], [], []
+            for item in status["devices"]:
+                descriptions.append("{} · {}:{} · pilote {}".format(
+                    item["card"], item["vendor_id"] or "fabricant inconnu",
+                    item["device_id"] or "modèle inconnu", item["driver"]))
+                if item["engines"]:
+                    for name, engine in sorted(item["engines"].items()):
+                        value = engine["utilization_percent"]
+                        activities.append("{} : {}".format(
+                            name, "{} %".format(value) if value is not None else "échantillonnage…"))
+                else:
+                    activities.append(item["card"] + " : compteurs non exposés")
+                memory = item["memory"]
+                if "vram_used_bytes" in memory:
+                    memories.append("VRAM : {} Mio".format(core.format_mib(memory["vram_used_bytes"])))
+                if "gtt_used_bytes" in memory:
+                    text = "GTT : {} Mio utilisés".format(core.format_mib(memory["gtt_used_bytes"]))
+                    if "gtt_total_bytes" in memory:
+                        text += " / {} Mio".format(core.format_mib(memory["gtt_total_bytes"]))
+                    memories.append(text)
+            self.widgets["gpu_identity"].set_text(" ; ".join(descriptions))
+            self.widgets["gpu_activity"].set_text(
+                " · ".join(activities) if activities else "Compteurs non exposés par le pilote")
+            self.widgets["gpu_memory"].set_text(
+                " · ".join(memories) if memories else "Mémoire dédiée/partagée non exposée")
+            self.widgets["gpu_note"].set_text(
+                "Mesures DRM/sysfs. GTT indique des allocations adressables par le GPU, pas la quantité exacte de RAM physique occupée. Le moteur Render/3D est le meilleur indicateur de charge de jeu lorsqu’il est exposé. Le renderer OpenGL/Vulkan réellement utilisé devra être vérifié pendant un jeu.")
+        except (OSError, ValueError) as error:
+            self.widgets["gpu_note"].set_text("Diagnostic GPU indisponible : " + str(error))
+        return GLib.SOURCE_CONTINUE
+
     def _refresh_performance_capabilities(self):
         capabilities = core.detect_performance_capabilities()
         self.performance_capabilities = capabilities
