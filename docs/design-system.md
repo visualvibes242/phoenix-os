@@ -35,8 +35,9 @@ Grille de 4 px ; espacements courants 8, 12, 16 et 24 px ; rayons généralement
 
 ## 4. Bureau et mouvement
 
-- Barre inférieure compacte avec menu Phoenix et fenêtres ouvertes.
-- Navigation équilibrée, recherche accessible et favoris personnalisables.
+- Barre inférieure compacte avec bouton Phoenix, fenêtres ouvertes en icônes et zone de notification.
+- Menu Phoenix basé sur Whisker : recherche accessible, catégories et favoris utiles (fichiers, terminal, paramètres, Control Center, Gaming Mode).
+- Barre initiale : 48 px de haut, icônes 24 px ; menu initial : 560×500 px. Ces dimensions restent à vérifier sur l'ISO à 1366×768.
 - Fenêtres familières sans supprimer les comportements XFCE utiles.
 - Transitions courtes, transparence modérée, ombres légères.
 - Réduction des animations et profil visuel allégé prévus.
@@ -51,6 +52,9 @@ Prévoir thèmes sombre/clair, taille de texte, contraste renforcé, curseurs et
 
 **Intégré dans les fichiers du prototype :**
 - thème d'icônes Phoenix SVG initial (actions, applications, emplacements, périphériques et états), avec fallback Adwaita ;
+- menu Whisker configuré avec bouton Phoenix, favoris utiles et recherche ;
+- barre XFCE configurée avec boutons de fenêtres compacts, zone de notification et horloge ;
+- règles GTK dédiées au panneau et au menu ;
 - thème GTK Phoenix pour GTK 3 et GTK 4 ;
 - décorations de fenêtres Xfwm4 Phoenix ;
 - sélection de ces thèmes dans la configuration du profil Live ;
