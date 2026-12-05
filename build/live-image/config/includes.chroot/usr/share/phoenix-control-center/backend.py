@@ -5,8 +5,13 @@ Audio controls use the user's PulseAudio-compatible pactl interface.
 No shell or root helper is used.
 """
 import json
+import os
 import re
 import subprocess
+import sys
+import tempfile
+import time
+import uuid
 
 from gi.repository import Gio, GLib
 
@@ -388,6 +393,16 @@ def read_display_status():
                         f"{mode_match.group(2)}, {mode_match.group(3)}"
                         if mode_match else ""
                     ),
+                    "position_arg": (
+                        f"{mode_match.group(2)}x{mode_match.group(3)}"
+                        if mode_match else ""
+                    ),
+                    "rotation": (
+                        re.search(r"\\((normal|left|right|inverted)\\b", line).group(1)
+                        if re.search(r"\\((normal|left|right|inverted)\\b", line)
+                        else "normal"
+                    ),
+                    "current_refresh": None,
                     "modes": [],
                 }
                 continue
@@ -411,6 +426,9 @@ def read_display_status():
                 "resolution": mode_line.group(1),
                 "refresh_rates": rates,
             })
+            for rate in rates:
+                if rate["current"]:
+                    current["current_refresh"] = rate["hz"]
 
         if current is not None:
             outputs.append(current)
@@ -446,3 +464,154 @@ def read_display_status():
         }
     except (FileNotFoundError, subprocess.TimeoutExpired, OSError, ValueError) as error:
         return {"ok": False, "error": str(error), "outputs": [], "backlights": []}
+
+
+DISPLAY_CHANGE_TIMEOUT_SECONDS = 15
+DISPLAY_ROTATIONS = {"normal", "left", "right", "inverted"}
+
+
+def begin_display_change(output_name, resolution, refresh_rate, rotation):
+    """Apply one validated RandR mode/rotation with an independent timed rollback."""
+    try:
+        if rotation not in DISPLAY_ROTATIONS:
+            return {"ok": False, "error": "Unsupported display orientation."}
+        if not isinstance(output_name, str) or not output_name:
+            return {"ok": False, "error": "Invalid display output."}
+
+        status = read_display_status()
+        if not status.get("ok"):
+            return {"ok": False, "error": status.get("error", "Display inventory unavailable.")}
+        output = next(
+            (item for item in status["outputs"] if item["name"] == output_name),
+            None,
+        )
+        if output is None:
+            return {"ok": False, "error": "The selected display is no longer connected."}
+        if not output.get("current_mode") or not output.get("position_arg"):
+            return {"ok": False, "error": "The current display layout cannot be safely restored."}
+
+        mode = next(
+            (item for item in output["modes"] if item["resolution"] == resolution),
+            None,
+        )
+        if mode is None:
+            return {"ok": False, "error": "The selected resolution is not available on this display."}
+
+        selected_rate = None
+        if refresh_rate is not None:
+            try:
+                selected_rate = float(refresh_rate)
+            except (TypeError, ValueError):
+                return {"ok": False, "error": "Invalid refresh rate."}
+            if not any(abs(rate["hz"] - selected_rate) < 0.02 for rate in mode["refresh_rates"]):
+                return {"ok": False, "error": "The selected refresh rate is not available for this resolution."}
+
+        if (
+            output["current_mode"] == resolution
+            and output.get("rotation", "normal") == rotation
+            and (
+                selected_rate is None
+                or output.get("current_refresh") is not None
+                and abs(output["current_refresh"] - selected_rate) < 0.02
+            )
+        ):
+            return {"ok": True, "unchanged": True}
+
+        restore_argv = [
+            "xrandr", "--output", output_name,
+            "--mode", output["current_mode"],
+            "--pos", output["position_arg"],
+            "--rotate", output.get("rotation", "normal"),
+        ]
+        if output.get("current_refresh") is not None:
+            restore_argv.extend(["--rate", str(output["current_refresh"])])
+        if output.get("primary"):
+            restore_argv.append("--primary")
+
+        token = uuid.uuid4().hex
+        runtime_dir = os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir()
+        state_path = os.path.join(runtime_dir, f"phoenix-display-{token}.json")
+        decision_path = os.path.join(runtime_dir, f"phoenix-display-{token}.decision")
+        result_path = os.path.join(runtime_dir, f"phoenix-display-{token}.result")
+        deadline = time.time() + DISPLAY_CHANGE_TIMEOUT_SECONDS
+        state = {
+            "restore_argv": restore_argv,
+            "decision_path": decision_path,
+            "result_path": result_path,
+            "deadline": deadline,
+        }
+
+        descriptor = os.open(state_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            json.dump(state, handle)
+
+        helper_path = os.path.join(os.path.dirname(__file__), "display-rollback.py")
+        try:
+            helper = subprocess.Popen(
+                [sys.executable, helper_path, state_path],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                close_fds=True,
+                start_new_session=True,
+            )
+        except (OSError, subprocess.SubprocessError):
+            for path in (state_path, decision_path, result_path):
+                try:
+                    os.unlink(path)
+                except FileNotFoundError:
+                    pass
+            raise RuntimeError("The automatic rollback helper could not be started.")
+
+        apply_argv = [
+            "xrandr", "--output", output_name,
+            "--mode", resolution,
+            "--rotate", rotation,
+        ]
+        if selected_rate is not None:
+            apply_argv.extend(["--rate", str(selected_rate)])
+        applied = subprocess.run(
+            apply_argv, check=False, capture_output=True, text=True, timeout=5
+        )
+        if applied.returncode != 0:
+            try:
+                with open(decision_path, "w", encoding="ascii") as handle:
+                    handle.write("revert")
+            except OSError:
+                pass
+            return {
+                "ok": False,
+                "error": applied.stderr.strip() or "The display mode change failed; automatic rollback was requested.",
+            }
+
+        return {
+            "ok": True,
+            "token": token,
+            "deadline": deadline,
+            "timeout_seconds": DISPLAY_CHANGE_TIMEOUT_SECONDS,
+            "helper_pid": helper.pid,
+        }
+    except (FileNotFoundError, subprocess.TimeoutExpired, OSError, ValueError, RuntimeError) as error:
+        return {"ok": False, "error": str(error)}
+
+
+def resolve_display_change(token, keep):
+    """Confirm or immediately request rollback for a pending display transaction."""
+    if not isinstance(token, str) or not re.fullmatch(r"[0-9a-f]{32}", token):
+        return {"ok": False, "error": "Invalid display transaction token."}
+    runtime_dir = os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir()
+    state_path = os.path.join(runtime_dir, f"phoenix-display-{token}.json")
+    decision_path = os.path.join(runtime_dir, f"phoenix-display-{token}.decision")
+    result_path = os.path.join(runtime_dir, f"phoenix-display-{token}.result")
+    try:
+        with open(state_path, encoding="utf-8") as handle:
+            state = json.load(handle)
+        if os.path.exists(result_path):
+            return {"ok": False, "error": "The rollback has already completed; this change can no longer be confirmed."}
+        if keep and time.time() >= float(state["deadline"]):
+            return {"ok": False, "error": "The confirmation period has expired; the previous display settings are being restored."}
+        with open(decision_path, "w", encoding="ascii") as handle:
+            handle.write("keep" if keep else "revert")
+        return {"ok": True, "decision": "keep" if keep else "revert"}
+    except (FileNotFoundError, OSError, ValueError, KeyError, TypeError) as error:
+        return {"ok": False, "error": str(error)}
