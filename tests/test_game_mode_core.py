@@ -1,3 +1,4 @@
+import json
 import sys
 import tempfile
 import unittest
@@ -573,6 +574,107 @@ class GamingModeCoreTests(unittest.TestCase):
         })
         self.assertEqual(plan["actions"], [])
         self.assertTrue(plan["warnings"])
+
+
+    def _make_fake_cpufreq(self, directory, current="powersave",
+                           available="performance powersave schedutil"):
+        root = Path(directory) / "sys"
+        governor_dir = root / "devices/system/cpu/cpu0/cpufreq"
+        governor_dir.mkdir(parents=True)
+        (governor_dir / "scaling_governor").write_text(current, encoding="ascii")
+        (governor_dir / "scaling_available_governors").write_text(
+            available, encoding="ascii")
+        return root, governor_dir / "scaling_governor"
+
+    def test_cpu_governor_session_applies_and_restores_original_value(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root, governor = self._make_fake_cpufreq(directory)
+            state = Path(directory) / "state/performance.json"
+            session = core.CpuGovernorSession(
+                state, root, access=lambda _path, _mode: True,
+                which=lambda _name: None)
+            result = session.apply("performance")
+            self.assertEqual(result["status"], "active")
+            self.assertEqual(governor.read_text(encoding="ascii").strip(), "performance")
+            self.assertTrue(state.exists())
+            self.assertEqual(session.restore()["status"], "restored")
+            self.assertEqual(governor.read_text(encoding="ascii").strip(), "powersave")
+            self.assertFalse(state.exists())
+
+    def test_cpu_governor_restore_preserves_external_user_change(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root, governor = self._make_fake_cpufreq(directory)
+            state = Path(directory) / "state/performance.json"
+            session = core.CpuGovernorSession(
+                state, root, access=lambda _path, _mode: True,
+                which=lambda _name: None)
+            session.apply("performance")
+            governor.write_text("schedutil", encoding="ascii")
+            result = session.restore()
+            self.assertEqual(result["status"], "needs-review")
+            self.assertEqual(result["conflicts"], ["cpu0"])
+            self.assertEqual(governor.read_text(encoding="ascii").strip(), "schedutil")
+            self.assertTrue(state.exists())
+
+    def test_cpu_governor_apply_refuses_without_write_permission(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root, governor = self._make_fake_cpufreq(directory)
+            session = core.CpuGovernorSession(
+                Path(directory) / "state.json", root,
+                access=lambda _path, _mode: False, which=lambda _name: None)
+            with self.assertRaises(RuntimeError):
+                session.apply("performance")
+            self.assertEqual(governor.read_text(encoding="ascii"), "powersave")
+            self.assertFalse(session.has_pending_session())
+
+    def test_cpu_governor_apply_refuses_when_power_profiles_daemon_is_selected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root, governor = self._make_fake_cpufreq(directory)
+            session = core.CpuGovernorSession(
+                Path(directory) / "state.json", root,
+                access=lambda _path, _mode: True,
+                which=lambda name: "/usr/bin/powerprofilesctl"
+                if name == "powerprofilesctl" else None)
+            with self.assertRaises(RuntimeError):
+                session.apply("performance")
+            self.assertEqual(governor.read_text(encoding="ascii"), "powersave")
+
+    def test_cpu_governor_apply_refuses_second_pending_transaction(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root, _governor = self._make_fake_cpufreq(directory)
+            session = core.CpuGovernorSession(
+                Path(directory) / "state.json", root,
+                access=lambda _path, _mode: True, which=lambda _name: None)
+            session.apply("performance")
+            with self.assertRaises(RuntimeError):
+                session.apply("economy")
+
+    def test_cpu_governor_restore_handles_already_restored_value(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root, governor = self._make_fake_cpufreq(directory)
+            state = Path(directory) / "state.json"
+            session = core.CpuGovernorSession(
+                state, root, access=lambda _path, _mode: True,
+                which=lambda _name: None)
+            session.apply("performance")
+            governor.write_text("powersave", encoding="ascii")
+            result = session.restore()
+            self.assertEqual(result["status"], "restored")
+            self.assertFalse(state.exists())
+
+    def test_cpu_governor_restore_rejects_invalid_state_without_writing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root, governor = self._make_fake_cpufreq(directory)
+            state = Path(directory) / "state.json"
+            state.write_text(json.dumps({
+                "version": 1, "backend": "cpufreq",
+                "entries": [{"cpu": "../../etc", "original": "powersave",
+                             "target": "performance"}]}), encoding="utf-8")
+            session = core.CpuGovernorSession(
+                state, root, access=lambda _path, _mode: True)
+            with self.assertRaises(ValueError):
+                session.restore()
+            self.assertEqual(governor.read_text(encoding="ascii"), "powersave")
 
 
 if __name__ == "__main__":
