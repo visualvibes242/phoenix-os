@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Phoenix Performance Recovery
+Comment=Check for interrupted temporary CPU performance settings
+Exec=/usr/bin/python3 /usr/share/phoenix-game-mode/performance-recovery.py
+Icon=dialog-warning
+Terminal=false
+NoDisplay=true
+StartupNotify=false
+X-GNOME-Autostart-enabled=true
