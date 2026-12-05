@@ -27,7 +27,7 @@
 | `Super + F` | Ouvrir Phoenix Search | Recherche globale à développer |
 | `Super + R` | Ouvrir le lanceur d'applications | Lanceur XFCE |
 | `Super + G` | Ouvrir Game Mode | Module à développer |
-| `Super + C` | Ouvrir Code Mode | Module à développer |
+| `Super + C` | Ouvrir Phoenix Code Mode | Module à développer ; lancement à la demande, sans service permanent |
 | `Super + Shift + S` | Lancer la capture d'écran | XFCE Screenshooter ; mode exact à confirmer |
 | `Ctrl + Shift + Esc` | Ouvrir le moniteur système | Dépend de l'application retenue |
 | `Alt + Tab` | Basculer entre les fenêtres | Comportement XFCE |
