@@ -7,6 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "applications" / "p
 
 from core import WorkspaceSpec, DEFAULT_TOOLS
 from custom_profiles import CustomWorkspaceStore
+from tool_settings import ToolSettingsStore
 
 
 class CustomWorkspaceStoreTests(unittest.TestCase):
@@ -72,6 +73,47 @@ class CustomWorkspaceStoreTests(unittest.TestCase):
             self.assertEqual(target.import_profiles(export_path, valid), 1)
             self.assertEqual(target.list_profiles(), (profile,))
             self.assertEqual(export_path.stat().st_mode & 0o777, 0o600)
+
+    def test_export_import_preserves_profile_tool_preferences(self):
+        with tempfile.TemporaryDirectory() as directory:
+            valid = {item.tool_id for item in DEFAULT_TOOLS}
+            source_profiles = CustomWorkspaceStore(Path(directory) / "source-profiles.json")
+            target_profiles = CustomWorkspaceStore(Path(directory) / "target-profiles.json")
+            source_settings = ToolSettingsStore(Path(directory) / "source-settings.json")
+            target_settings = ToolSettingsStore(Path(directory) / "target-settings.json")
+            profile = WorkspaceSpec("web-work", "Web", "Projet web", ("vscode", "node"))
+            source_profiles.save_profile(profile, valid)
+            source_settings.set("web-work", "vscode", "--new-window", directory)
+            bundle = Path(directory) / "phoenix-export.json"
+            source_profiles.export_profiles(bundle, source_settings)
+            count = target_profiles.import_profiles(bundle, valid, target_settings)
+            self.assertEqual(count, 1)
+            self.assertEqual(target_profiles.list_profiles(), (profile,))
+            self.assertEqual(
+                target_settings.get("web-work", "vscode")["arguments"],
+                ["--new-window"],
+            )
+            self.assertEqual(
+                target_settings.get("web-work", "vscode")["working_directory"],
+                str(Path(directory).resolve()),
+            )
+
+    def test_import_bundle_rolls_back_profiles_when_settings_conflict(self):
+        with tempfile.TemporaryDirectory() as directory:
+            valid = {item.tool_id for item in DEFAULT_TOOLS}
+            source_profiles = CustomWorkspaceStore(Path(directory) / "source-profiles.json")
+            target_profiles = CustomWorkspaceStore(Path(directory) / "target-profiles.json")
+            source_settings = ToolSettingsStore(Path(directory) / "source-settings.json")
+            target_settings = ToolSettingsStore(Path(directory) / "target-settings.json")
+            profile = WorkspaceSpec("portable-work", "Portable", "Test", ("vscode",))
+            source_profiles.save_profile(profile, valid)
+            source_settings.set("portable-work", "vscode", "--new-window", "")
+            target_settings.set("portable-work", "vscode", "--reuse-window", "")
+            bundle = Path(directory) / "phoenix-export.json"
+            source_profiles.export_profiles(bundle, source_settings)
+            with self.assertRaises(ValueError):
+                target_profiles.import_profiles(bundle, valid, target_settings)
+            self.assertEqual(target_profiles.list_profiles(), ())
 
     def test_import_conflict_is_all_or_nothing(self):
         with tempfile.TemporaryDirectory() as directory:
