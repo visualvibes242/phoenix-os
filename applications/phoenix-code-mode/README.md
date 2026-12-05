@@ -8,7 +8,7 @@ Phoenix Code Mode est le point d'entrée modulaire des outils de programmation e
 
 - Interface GTK4 avec navigation Vue d'ensemble / Projets / Outils.
 - Historique local des 15 derniers projets, triés par dernière ouverture, avec mémorisation du profil choisi.
-- Six profils intégrés : développement général, Python, Web/Node.js, réseaux-télécommunications, laboratoire GNS3 et création 3D.\n- Création et suppression de profils personnalisés depuis l'interface, avec choix des outils du catalogue et validation des identifiants. Jusqu'à 30 profils personnalisés sont pris en charge.
+- Six profils intégrés : développement général, Python, Web/Node.js, réseaux-télécommunications, laboratoire GNS3 et création 3D.\n- Création, modification et suppression de profils personnalisés depuis l'interface, avec choix des outils du catalogue et validation des identifiants. Jusqu'à 30 profils personnalisés sont pris en charge.
 - Chaque profil affiche uniquement ses outils requis, leur disponibilité locale et les actions d'ouverture compatibles ; choisir un profil ne lance aucun programme.
 - Sélection d'un dossier de projet et analyse locale à la demande.
 - Vérification des versions Python, Node.js et npm, des manifestes, environnements virtuels et fichiers de verrouillage ; inspection des noms uniquement, sans exécuter de code du projet.
