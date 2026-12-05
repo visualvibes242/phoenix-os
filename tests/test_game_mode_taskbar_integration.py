@@ -87,7 +87,8 @@ class GamingModeTaskbarIntegrationTests(unittest.TestCase):
         self.assertIn('self.session_profile == "steam"', source)
         self.assertIn('core.terminate_process_if_identity(pid, starttime)', source)
         self.assertIn('self._present_confirmation(', source)
-        self.assertIn('les processus enfants ne seront pas arrêtés', source)
+        self.assertIn('Le jeu et les processus enfants ne ', source)
+        self.assertIn('seront pas arrêtés', source)
         self.assertIn('self._update_stop_launcher_sensitivity()', source)
 
 
