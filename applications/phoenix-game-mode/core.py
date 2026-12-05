@@ -800,7 +800,7 @@ class CpuGovernorSession:
         except Exception:
             # Roll back only values that still equal Phoenix's requested target.
             conflicts = []
-            for entry in reversed(applied):
+            for entry in reversed(entries):
                 path = self._governor_path(entry["cpu"])
                 try:
                     current = path.read_text(encoding="ascii").strip()
