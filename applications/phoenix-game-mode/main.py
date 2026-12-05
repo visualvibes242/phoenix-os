@@ -350,7 +350,7 @@ class GamingMode(Gtk.Application):
                 self.widgets["activity"].set_text(
                     "Activité : attente d’un jeu lancé par Steam (fenêtre de détection de 90 s).")
                 return GLib.SOURCE_CONTINUE
-            restore_result = self.notification_focus.restore()
+            restore_result = self.fullscreen_focus.stop()
             if restore_result == "restored":
                 self.widgets["status"].set_text(
                     "Session terminée. Réglage Ne pas déranger précédent restauré.")
@@ -359,7 +359,6 @@ class GamingMode(Gtk.Application):
                     "Session terminée. Le réglage Ne pas déranger n’a pas pu être restauré automatiquement.")
             self.widgets["activity"].set_text("Activité : session terminée.")
             self.fullscreen_focus_requested = False
-            self.fullscreen_focus.stop()
             self.launch_pid = None
             self.tracked_processes = {}
             self.process_baseline = {}
@@ -373,9 +372,8 @@ class GamingMode(Gtk.Application):
         return GLib.SOURCE_CONTINUE
     def do_shutdown(self):
         # Never leave an opt-in notification change behind if the UI closes.
-        self.notification_focus.restore()
-        self.fullscreen_focus_requested = False
         self.fullscreen_focus.stop()
+        self.fullscreen_focus_requested = False
         Gtk.Application.do_shutdown(self)
 
     def _on_process_finished(self, process, result, profile_name):
