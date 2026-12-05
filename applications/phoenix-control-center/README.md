@@ -19,7 +19,7 @@ The display subsystem's staged design and safety boundaries are documented in [P
 - Audio state and commands use the current user's PulseAudio-compatible `pactl` interface, normally provided by PipeWire's PulseAudio compatibility service.
 - **Display:** reads X11/RandR output and backlight inventory; offers early resolution, refresh-rate and orientation changes with a 15-second confirmation and independent rollback helper.
 - **Brightness:** lists detected backlight devices and offers an explicit Apply action from 5–100% only when the current session has write access and brightnessctl is available.
-- **Screen Cropper:** accepts a proposed rectangle and checks its bounds, remaining margins and retained area without modifying the display.
+- **Screen Cropper:** validates a proposed rectangle and renders a proportional schematic preview. Physical cropping is not implemented. The experimental actuation proposal is an unprivileged X11 dock/mask window with an EWMH work-area reservation; it must pass its own compatibility and failure tests before activation.
 
 ## Safety boundaries
 
