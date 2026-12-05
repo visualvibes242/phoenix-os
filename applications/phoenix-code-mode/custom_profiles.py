@@ -88,6 +88,24 @@ class CustomWorkspaceStore:
         profiles.append(profile)
         self._write(profiles)
 
+    def update_profile(self, profile: WorkspaceSpec, valid_tool_ids: set[str]) -> None:
+        profiles = self._load()
+        reserved_ids = {item.workspace_id for item in DEFAULT_WORKSPACES}
+        if profile.workspace_id in reserved_ids:
+            raise ValueError("Cet identifiant est réservé à un profil intégré")
+        if not self.ID_PATTERN.fullmatch(profile.workspace_id):
+            raise ValueError("Identifiant de profil invalide")
+        if len(profile.name) > 60 or len(profile.description) > 240:
+            raise ValueError("Le nom est limité à 60 caractères et la description à 240")
+        if len(profile.tool_ids) > 20 or any(tool not in valid_tool_ids for tool in profile.tool_ids):
+            raise ValueError("Le profil contient un outil inconnu ou trop d'outils")
+        if profile.workspace_id not in {item.workspace_id for item in profiles}:
+            raise ValueError("Profil personnalisé introuvable")
+        self._write([
+            profile if item.workspace_id == profile.workspace_id else item
+            for item in profiles
+        ])
+
     def remove_profile(self, workspace_id: str) -> None:
         profiles = self._load()
         updated = [item for item in profiles if item.workspace_id != workspace_id]
