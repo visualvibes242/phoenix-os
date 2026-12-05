@@ -6,6 +6,7 @@ import shlex
 import signal
 import shutil
 import subprocess
+import time
 import tempfile
 from pathlib import Path
 
@@ -269,6 +270,71 @@ def read_system_metrics(previous_cpu=None, proc_root="/proc", sys_root="/sys"):
         "memory": memory,
         "temperature_c": read_temperature_celsius(sys_root),
     }
+
+
+
+def read_gpu_status(sys_root="/sys", previous=None):
+    """Read DRM GPU identity, engine busy counters and exposed memory metrics."""
+    root = Path(sys_root)
+    devices = []
+    previous = previous or {}
+    sample_time = time.monotonic_ns()
+    for device_path in sorted(root.glob("class/drm/card[0-9]*/device")):
+        card = device_path.parent.name
+        try:
+            vendor = (device_path / "vendor").read_text(encoding="ascii").strip().lower()
+            device = (device_path / "device").read_text(encoding="ascii").strip().lower()
+        except OSError:
+            vendor = device = None
+        try:
+            driver = (device_path / "driver").resolve().name
+        except OSError:
+            driver = "inconnu"
+        engines = {}
+        for engine_path in sorted((device_path.parent / "engine").glob("*/busy")):
+            try:
+                busy_ns = int(engine_path.read_text(encoding="ascii").strip())
+                if busy_ns < 0:
+                    continue
+                name = engine_path.parent.name
+                old = previous.get(card, {}).get(name)
+                utilization = None
+                if old is not None:
+                    old_busy, old_time = old
+                    elapsed = sample_time - old_time
+                    delta = busy_ns - old_busy
+                    if elapsed > 0 and delta >= 0:
+                        utilization = round(min(100.0, delta * 100.0 / elapsed), 1)
+                engines[name] = {"busy_ns": busy_ns, "utilization_percent": utilization}
+            except (OSError, ValueError):
+                continue
+        memory = {}
+        for key, filename in (("vram_used_bytes", "mem_info_vram_used"),
+                              ("gtt_used_bytes", "mem_info_gtt_used"),
+                              ("gtt_total_bytes", "mem_info_gtt_total")):
+            try:
+                value = int((device_path / filename).read_text(encoding="ascii").strip())
+                if value >= 0:
+                    memory[key] = value
+            except (OSError, ValueError):
+                pass
+        devices.append({"card": card, "vendor_id": vendor, "device_id": device,
+                        "driver": driver, "engines": engines, "memory": memory})
+    current = {
+        item["card"]: {
+            name: (engine["busy_ns"], sample_time)
+            for name, engine in item["engines"].items()
+        } for item in devices
+    }
+    return {"detected": bool(devices), "devices": devices, "next_sample": current,
+            "engine_metrics_available": any(item["engines"] for item in devices)}
+
+
+def format_mib(byte_count):
+    """Format a non-negative byte count as MiB, or return an unavailable marker."""
+    if not isinstance(byte_count, int) or byte_count < 0:
+        return None
+    return round(byte_count / (1024 * 1024))
 
 
 def parse_process_stat(stat_text):
