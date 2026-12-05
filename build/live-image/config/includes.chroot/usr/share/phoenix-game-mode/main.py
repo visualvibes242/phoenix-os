@@ -19,6 +19,13 @@ headerbar title { color: #E8EDF3; font-weight: 700; }
 .metric-value { color: #E8EDF3; font-weight: 650; }
 .section-title { color: #E8EDF3; font-weight: 650; font-size: 1.02em; }
 .accent { color: #F08A36; font-weight: 600; }
+.status-info { color: #AAB5C2; }
+.status-success { color: #75B99A; font-weight: 600; }
+.status-warning { color: #D8B66A; font-weight: 600; }
+.status-error { color: #E58A83; font-weight: 600; }
+messagedialog { background: #202630; color: #E8EDF3; }
+messagedialog .title { color: #E8EDF3; font-weight: 700; }
+messagedialog label { color: #E8EDF3; }
 button { min-height: 36px; padding: 5px 12px; }
 button:hover { background: #303B49; }
 button.suggested-action { background: #F08A36; color: #15191F; font-weight: 700; border-color: #F08A36; }
@@ -223,7 +230,7 @@ class GamingMode(Gtk.Application):
 
         self.widgets["status"] = Gtk.Label(
             label="Prêt — aucun lanceur démarré par Phoenix.", xalign=0, wrap=True)
-        self.widgets["status"].add_css_class("accent")
+        self.widgets["status"].add_css_class("status-info")
         root.append(self.widgets["status"])
         self.widgets["activity"] = Gtk.Label(
             label="Activité : aucune session lancée par Phoenix.",
@@ -242,6 +249,33 @@ class GamingMode(Gtk.Application):
         self._refresh_performance_capabilities()
         self._refresh_metrics()
         GLib.timeout_add_seconds(2, self._refresh_metrics)
+
+    def _set_status(self, message, tone="info"):
+        """Update the session message with a restrained semantic status color."""
+        label = self.widgets.get("status")
+        if label is None:
+            return
+        for css_class in ("status-info", "status-success", "status-warning", "status-error"):
+            label.remove_css_class(css_class)
+        label.add_css_class("status-" + tone)
+        label.set_text(message)
+
+    def _present_confirmation(self, title, message, confirm_label, callback, *callback_args):
+        """Present a consistently styled, explicit confirmation dialog."""
+        dialog = Gtk.MessageDialog(
+            transient_for=self.window,
+            modal=True,
+            message_type=Gtk.MessageType.WARNING,
+            buttons=Gtk.ButtonsType.NONE,
+            text=title,
+        )
+        dialog.set_title("Phoenix OS · Confirmation")
+        dialog.set_secondary_text(message)
+        dialog.add_button("Annuler", Gtk.ResponseType.CANCEL)
+        confirm = dialog.add_button(confirm_label, Gtk.ResponseType.ACCEPT)
+        confirm.add_css_class("suggested-action")
+        dialog.connect("response", callback, *callback_args)
+        dialog.present()
 
     def _refresh_metrics(self):
         try:
@@ -294,7 +328,7 @@ class GamingMode(Gtk.Application):
 
     def _on_apply_performance_clicked(self, _button):
         if self.launch_pid is not None:
-            self.widgets["status"].set_text(
+            self._set_status(
                 "Arrête le jeu avant de modifier le profil énergétique.")
             return
         profile_id = self._selected_performance_profile()
@@ -314,15 +348,13 @@ class GamingMode(Gtk.Application):
             "Si un autre programme ou toi-même changez le réglage entre-temps, "
             "Phoenix ne l’écrasera pas. Continuer ?"
         )
-        dialog = Gtk.MessageDialog(
-            transient_for=self.window, modal=True,
-            message_type=Gtk.MessageType.WARNING,
-            buttons=Gtk.ButtonsType.CANCEL,
-            text="Confirmer l’optimisation temporaire")
-        dialog.set_secondary_text(message)
-        dialog.add_button("Appliquer", Gtk.ResponseType.ACCEPT)
-        dialog.connect("response", self._on_apply_performance_response, profile_id)
-        dialog.present()
+        self._present_confirmation(
+            "Appliquer le profil de performances ?",
+            message,
+            "Appliquer temporairement",
+            self._on_apply_performance_response,
+            profile_id,
+        )
 
     def _on_apply_performance_response(self, dialog, response, profile_id):
         dialog.destroy()
@@ -369,15 +401,12 @@ class GamingMode(Gtk.Application):
             + "\n\nSi tu confirmes, Phoenix restaurera uniquement les valeurs encore égales "
             "à celles qu’il avait appliquées. Les autres resteront inchangées."
         )
-        dialog = Gtk.MessageDialog(
-            transient_for=self.window, modal=True,
-            message_type=Gtk.MessageType.WARNING,
-            buttons=Gtk.ButtonsType.CANCEL,
-            text="Confirmer la restauration")
-        dialog.set_secondary_text(message)
-        dialog.add_button("Restaurer les valeurs sûres", Gtk.ResponseType.ACCEPT)
-        dialog.connect("response", self._on_performance_recovery_response)
-        dialog.present()
+        self._present_confirmation(
+            "Restaurer les réglages précédents ?",
+            message,
+            "Restaurer les valeurs sûres",
+            self._on_performance_recovery_response,
+        )
 
     def _on_performance_recovery_response(self, dialog, response):
         dialog.destroy()
