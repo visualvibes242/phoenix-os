@@ -41,14 +41,25 @@ class PerformanceRecovery(Gtk.Application):
         if inspection["conflicts"]:
             details += "\nLes valeurs divergentes seront préservées."
         if inspection["restorable"] == 0:
-            details += "\nAucune valeur ne peut être restaurée automatiquement. "
-            details += "Le fichier reste disponible pour examen."
-            self._show_dialog(
-                "Vérification d’une session interrompue",
-                details,
-                Gtk.MessageType.WARNING,
-                Gtk.ButtonsType.CLOSE,
-            )
+            if inspection["status"] == "already-restored":
+                self._show_dialog(
+                    "Réglages déjà restaurés",
+                    "Les gouverneurs CPU sont déjà revenus à leurs valeurs initiales. "
+                    "Phoenix peut supprimer uniquement le fichier temporaire de récupération. "
+                    "Aucun réglage CPU ne sera modifié.",
+                    Gtk.MessageType.INFO,
+                    Gtk.ButtonsType.CANCEL,
+                    confirm=True,
+                    confirm_label="Nettoyer le fichier",
+                )
+            else:
+                details += "\nAucune valeur sûre à restaurer. Le fichier reste disponible pour examen."
+                self._show_dialog(
+                    "Vérification d’une session interrompue",
+                    details,
+                    Gtk.MessageType.WARNING,
+                    Gtk.ButtonsType.CLOSE,
+                )
             return
 
         details += (
@@ -63,7 +74,7 @@ class PerformanceRecovery(Gtk.Application):
             confirm=True,
         )
 
-    def _show_dialog(self, title, message, message_type, buttons, confirm=False):
+    def _show_dialog(self, title, message, message_type, buttons, confirm=False, confirm_label="Restaurer les valeurs sûres"):
         self.window = Gtk.ApplicationWindow(application=self)
         self.window.set_title("Phoenix — récupération des performances")
         self.window.set_default_size(420, 160)
@@ -76,7 +87,7 @@ class PerformanceRecovery(Gtk.Application):
         )
         dialog.set_secondary_text(message)
         if confirm:
-            dialog.add_button("Restaurer les valeurs sûres", Gtk.ResponseType.ACCEPT)
+            dialog.add_button(confirm_label, Gtk.ResponseType.ACCEPT)
         dialog.connect("response", self._on_dialog_response)
         dialog.present()
 
