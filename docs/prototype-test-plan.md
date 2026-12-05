@@ -122,7 +122,16 @@
 - [ ] An invalid analysis clears the previous crop overlay instead of showing stale geometry.
 - [ ] The schematic preview is clearly identified as a diagram, not a live screenshot or applied crop.
 - [ ] Screen Cropper analysis does not execute xrandr or change any display setting.
-- [ ] Screen Cropper remains available as geometry-only analysis when a physical crop method is unsupported.
+- [ ] Screen Cropper remains available as geometry-only analysis when an actuation method is unsupported.
+- [ ] Before any mask prototype is enabled, verify X11 session and active EWMH window manager using read-only queries.
+- [ ] Verify the selected output and edge geometry are fresh immediately before showing a mask.
+- [ ] A prototype mask is restricted to one contiguous screen edge and never changes RandR mode, framebuffer, panning or transform.
+- [ ] The mask advertises dock type and _NET_WM_STRUT_PARTIAL; verify Xfwm4 updates _NET_WORKAREA as expected.
+- [ ] Normal and maximized windows respect the reserved area.
+- [ ] Removing or closing the mask restores the previous work area without a RandR change.
+- [ ] A mask process crash does not leave a persistent strut or changed display configuration.
+- [ ] Test fullscreen applications, lock screen, notifications, screenshots, suspend/resume and multiple monitors.
+- [ ] If EWMH reservation is unsupported or inconsistent, mask activation is refused and geometry-only mode remains available.
 - [ ] No Apply control is added until an XRandR crop strategy and independent rollback have been tested on supported hardware.
 
 ## H. Contrôles rapides — fonctions futures
