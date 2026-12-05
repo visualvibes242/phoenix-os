@@ -368,6 +368,10 @@ def start_preparation(action: PreparationAction) -> PreparationProcess:
     import os
 
     project = validate_project_directory(action.working_directory)
+    allowed = {item.action_id: item for item in build_preparation_actions(project)}
+    approved = allowed.get(action.action_id)
+    if approved != action:
+        raise ValueError("Preparation action is not valid for this project state")
     state_home = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local" / "state"))
     log_dir = state_home / "phoenix-code-mode" / "logs"
     log_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
