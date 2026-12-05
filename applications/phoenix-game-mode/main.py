@@ -8,14 +8,24 @@ from gi.repository import Gio, GLib, Gtk
 import core
 
 CSS = """
-window { background: #15191F; color: #E8EDF3; }
-headerbar { background: #202630; border: 0; }
-.title { color: #E8EDF3; font-weight: 700; font-size: 1.25em; }
+window, .background { background: #15191F; color: #E8EDF3; }
+headerbar { background: #202630; color: #E8EDF3; border: 0; border-bottom: 1px solid #303B49; min-height: 54px; }
+headerbar title { color: #E8EDF3; font-weight: 700; }
+.title { color: #E8EDF3; font-weight: 700; font-size: 1.45em; }
+.eyebrow { color: #F08A36; font-size: 0.72em; font-weight: 700; letter-spacing: 0.12em; }
 .muted { color: #AAB5C2; }
 .card { background: #202630; border: 1px solid #303B49; border-radius: 12px; padding: 16px; }
+.metric-card { background: #202630; border: 1px solid #303B49; border-radius: 10px; padding: 12px 14px; }
+.metric-value { color: #E8EDF3; font-weight: 650; }
+.section-title { color: #E8EDF3; font-weight: 650; font-size: 1.02em; }
 .accent { color: #F08A36; font-weight: 600; }
-button.suggested-action { background: #F08A36; color: #15191F; }
+button { min-height: 36px; padding: 5px 12px; }
+button:hover { background: #303B49; }
+button.suggested-action { background: #F08A36; color: #15191F; font-weight: 700; border-color: #F08A36; }
+button.suggested-action:hover { background: #F5A45F; }
 entry { min-height: 36px; }
+dropdown, entry, checkbutton { color: #E8EDF3; }
+scrolledwindow { background: transparent; }
 """
 
 class GamingMode(Gtk.Application):
@@ -52,13 +62,28 @@ class GamingMode(Gtk.Application):
         Gtk.StyleContext.add_provider_for_display(
             window.get_display(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
-        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
-        root.set_margin_top(20)
-        root.set_margin_bottom(20)
-        root.set_margin_start(22)
-        root.set_margin_end(22)
+        header = Gtk.HeaderBar()
+        header_title = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+        eyebrow = Gtk.Label(label="PHOENIX OS  /  PLAY", xalign=0)
+        eyebrow.add_css_class("eyebrow")
+        header_name = Gtk.Label(label="Gaming Mode", xalign=0)
+        header_name.add_css_class("title")
+        header_title.append(eyebrow)
+        header_title.append(header_name)
+        header.set_title_widget(header_title)
+        window.set_titlebar(header)
 
-        heading = Gtk.Label(label="Gaming Mode", xalign=0)
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroll.set_hexpand(True)
+        scroll.set_vexpand(True)
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
+        root.set_margin_top(22)
+        root.set_margin_bottom(24)
+        root.set_margin_start(24)
+        root.set_margin_end(24)
+
+        heading = Gtk.Label(label="Ta session de jeu", xalign=0)
         heading.add_css_class("title")
         root.append(heading)
         intro = Gtk.Label(
@@ -67,14 +92,24 @@ class GamingMode(Gtk.Application):
         intro.add_css_class("muted")
         root.append(intro)
 
-        metrics = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-        metrics.add_css_class("card")
-        self.widgets["cpu_metric"] = Gtk.Label(label="CPU\n—", xalign=0)
-        self.widgets["memory_metric"] = Gtk.Label(label="RAM\n—", xalign=0)
-        self.widgets["temperature_metric"] = Gtk.Label(label="Température\n—", xalign=0)
-        for metric in ("cpu_metric", "memory_metric", "temperature_metric"):
-            self.widgets[metric].set_hexpand(True)
-            metrics.append(self.widgets[metric])
+        metrics = Gtk.Grid()
+        metrics.set_column_homogeneous(True)
+        metrics.set_column_spacing(10)
+        metrics.set_hexpand(True)
+        for index, (key, label) in enumerate((
+            ("cpu_metric", "CPU"),
+            ("memory_metric", "MÉMOIRE"),
+            ("temperature_metric", "TEMPÉRATURE"),
+        )):
+            metric_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=7)
+            metric_card.add_css_class("metric-card")
+            metric_name = Gtk.Label(label=label, xalign=0)
+            metric_name.add_css_class("eyebrow")
+            self.widgets[key] = Gtk.Label(label="—", xalign=0, wrap=True)
+            self.widgets[key].add_css_class("metric-value")
+            metric_card.append(metric_name)
+            metric_card.append(self.widgets[key])
+            metrics.attach(metric_card, index, 0, 1, 1)
         root.append(metrics)
         self.widgets["metrics_note"] = Gtk.Label(
             label="Mesures locales du système ; température affichée uniquement si un capteur est exposé.",
@@ -82,9 +117,11 @@ class GamingMode(Gtk.Application):
         self.widgets["metrics_note"].add_css_class("muted")
         root.append(self.widgets["metrics_note"])
 
-        performance_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        performance_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         performance_card.add_css_class("card")
-        performance_card.append(Gtk.Label(label="Profil de performances", xalign=0))
+        performance_heading = Gtk.Label(label="Performances", xalign=0)
+        performance_heading.add_css_class("section-title")
+        performance_card.append(performance_heading)
         performance_names = ["Équilibré", "Performance", "Économie"]
         self.widgets["performance_dropdown"] = Gtk.DropDown(
             model=Gtk.StringList.new(performance_names))
@@ -116,7 +153,9 @@ class GamingMode(Gtk.Application):
 
         card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         card.add_css_class("card")
-        card.append(Gtk.Label(label="Profil de jeu", xalign=0))
+        profile_heading = Gtk.Label(label="Configuration du jeu", xalign=0)
+        profile_heading.add_css_class("section-title")
+        card.append(profile_heading)
         self.widgets["profile_model"] = Gtk.StringList.new(
             [p["name"] for p in self.config["profiles"]])
         dropdown = Gtk.DropDown(model=self.widgets["profile_model"])
@@ -196,7 +235,8 @@ class GamingMode(Gtk.Application):
             xalign=0, wrap=True)
         note.add_css_class("muted")
         root.append(note)
-        window.set_child(root)
+        scroll.set_child(root)
+        window.set_child(scroll)
         window.present()
         self._load_selected_profile()
         self._refresh_performance_capabilities()
@@ -210,13 +250,13 @@ class GamingMode(Gtk.Application):
             self.previous_cpu = metrics["cpu_counters"]
             cpu = metrics["cpu_percent"]
             self.widgets["cpu_metric"].set_text(
-                "CPU\n" + (str(cpu) + " %" if cpu is not None else "Mesure…"))
+                (str(cpu) + " %" if cpu is not None else "Mesure…"))
             memory = metrics["memory"]
             self.widgets["memory_metric"].set_text(
-                "RAM\n" + "{} / {} Mio ({} %)".format(memory["used_mib"], memory["total_mib"], memory["percent"]))
+                "{} / {} Mio  ·  {} %".format(memory["used_mib"], memory["total_mib"], memory["percent"]))
             temperature = metrics["temperature_c"]
             self.widgets["temperature_metric"].set_text(
-                "Température\n" + ("{} °C".format(temperature) if temperature is not None else "Non disponible"))
+                "{} °C".format(temperature) if temperature is not None else "Non disponible")
             self.widgets["metrics_note"].set_text(
                 "Mesures locales actualisées toutes les 2 secondes. Température : capteur système disponible uniquement.")
             self._refresh_performance_policy(metrics)
