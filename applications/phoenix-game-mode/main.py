@@ -25,6 +25,10 @@ class GamingMode(Gtk.Application):
         self.process = None
         self.widgets = {}
         self.previous_cpu = None
+        self.launch_pid = None
+        self.tracked_processes = {}
+        self.launcher_finished = False
+        self.session_profile = None
 
     def do_activate(self):
         window = Gtk.ApplicationWindow(application=self)
@@ -111,6 +115,11 @@ class GamingMode(Gtk.Application):
             label="Prêt — aucun lanceur démarré par Phoenix.", xalign=0, wrap=True)
         self.widgets["status"].add_css_class("accent")
         root.append(self.widgets["status"])
+        self.widgets["activity"] = Gtk.Label(
+            label="Activité : aucune session lancée par Phoenix.",
+            xalign=0, wrap=True)
+        self.widgets["activity"].add_css_class("muted")
+        root.append(self.widgets["activity"])
         note = Gtk.Label(
             label="Cette première version ne modifie ni le gouverneur CPU, ni les priorités système, ni les services en arrière-plan. Elle ne promet aucun gain de FPS.",
             xalign=0, wrap=True)
@@ -163,9 +172,9 @@ class GamingMode(Gtk.Application):
             self.widgets["status"].set_text("Enregistrement impossible : " + str(error))
 
     def _launch_game(self, _button):
-        if self.process is not None:
+        if self.process is not None or self.tracked_processes:
             self.widgets["status"].set_text(
-                "Un processus de lancement démarré par Phoenix est encore actif.")
+                "Une session lancée par Phoenix est encore active.")
             return
         profile = self._profile()
         command = self.widgets["command"].get_text().strip()
@@ -177,13 +186,48 @@ class GamingMode(Gtk.Application):
             flags = (Gio.SubprocessFlags.STDOUT_SILENCE |
                      Gio.SubprocessFlags.STDERR_SILENCE)
             self.process = Gio.Subprocess.new(argv, flags)
+            self.launch_pid = int(self.process.get_identifier())
+            self.tracked_processes = {}
+            self.launcher_finished = False
+            self.session_profile = profile["name"]
+            self._refresh_activity()
+            GLib.timeout_add_seconds(1, self._refresh_activity)
             self.process.wait_async(None, self._on_process_finished, profile["name"])
             self.widgets["status"].set_text(
-                "Lanceur de « " + profile["name"] + " » démarré. Phoenix surveille ce processus.")
+                "Lanceur de « " + profile["name"] + " » démarré. Surveillance de son arbre de processus.")
         except (ValueError, GLib.Error, OSError) as error:
             self.process = None
             self.widgets["status"].set_text("Impossible de lancer : " + str(error))
 
+    def _refresh_activity(self):
+        if self.launch_pid is None:
+            return GLib.SOURCE_REMOVE
+        try:
+            snapshot = core.read_process_snapshot()
+            self.tracked_processes, details = core.collect_process_tree(
+                snapshot, self.launch_pid, self.tracked_processes)
+        except OSError as error:
+            self.widgets["activity"].set_text("Activité : surveillance indisponible — " + str(error))
+            return GLib.SOURCE_CONTINUE
+        root_alive = self.launch_pid in snapshot
+        child_count = sum(1 for item in details if item["pid"] != self.launch_pid)
+        if child_count:
+            names = ", ".join(item["name"] for item in details if item["pid"] != self.launch_pid)[:160]
+            self.widgets["activity"].set_text(
+                "Processus associés actifs : {} — {}".format(child_count, names))
+        elif root_alive:
+            self.widgets["activity"].set_text("Activité : lanceur actif, aucun processus enfant détecté.")
+        elif details:
+            self.widgets["activity"].set_text("Activité : processus associé encore actif.")
+        elif self.launcher_finished:
+            self.widgets["activity"].set_text("Activité : session terminée.")
+            self.launch_pid = None
+            self.tracked_processes = {}
+            self.session_profile = None
+            return GLib.SOURCE_REMOVE
+        else:
+            self.widgets["activity"].set_text("Activité : attente du premier relevé de processus…")
+        return GLib.SOURCE_CONTINUE
     def _on_process_finished(self, process, result, profile_name):
         try:
             process.wait_finish(result)
@@ -191,9 +235,10 @@ class GamingMode(Gtk.Application):
         except GLib.Error as error:
             status = "surveillance interrompue : " + str(error)
         self.process = None
+        self.launcher_finished = True
         self.widgets["status"].set_text(
-            "Le processus de lancement de « " + profile_name + " » " + status +
-            ". Le jeu peut continuer si le lanceur a démarré un autre processus.")
+            "Le lanceur de « " + profile_name + " » " + status +
+            ". Vérification des processus enfants encore actifs.")
 
 if __name__ == "__main__":
     GamingMode().run(None)
