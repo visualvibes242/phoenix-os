@@ -37,7 +37,7 @@ class GamingMode(Gtk.Application):
         self.launcher_finished_at = None
         self.notification_focus = core.XfceNotificationFocus()
         self.fullscreen_focus_requested = False
-        self.game_fullscreen_active = False
+        self.fullscreen_focus = core.FullscreenNotificationFocus(self.notification_focus)
 
     def do_activate(self):
         window = Gtk.ApplicationWindow(application=self)
@@ -225,23 +225,20 @@ class GamingMode(Gtk.Application):
         if not self.fullscreen_focus_requested:
             return
         game_pids = set(self.tracked_processes) | set(self.delegated_processes)
-        window_info = core.read_active_window_info()
-        is_active = core.is_game_fullscreen_window(window_info, game_pids)
-        if is_active == self.game_fullscreen_active:
+        transition = self.fullscreen_focus.update(game_pids)
+        if transition is None:
             return
-        self.game_fullscreen_active = is_active
-        if is_active:
-            try:
-                result = self.notification_focus.enable()
-                if result == "enabled":
-                    note = "Plein écran détecté : Ne pas déranger activé."
-                else:
-                    note = "Plein écran détecté : Ne pas déranger était déjà actif."
-            except Exception as error:
-                note = "Plein écran détecté, mais Ne pas déranger indisponible : " + str(error)
+        event, result = transition
+        if event == "entered":
+            if result == "enabled":
+                note = "Plein écran détecté : Ne pas déranger activé."
+            else:
+                note = "Plein écran détecté : Ne pas déranger était déjà actif."
             self.widgets["status"].set_text(note)
-        else:
-            result = self.notification_focus.restore()
+        elif event == "enter-error":
+            self.widgets["status"].set_text(
+                "Plein écran détecté, mais Ne pas déranger indisponible : " + result)
+        elif event == "left":
             if result == "restored":
                 self.widgets["status"].set_text(
                     "Sortie du plein écran : réglage Ne pas déranger précédent restauré.")
@@ -267,7 +264,7 @@ class GamingMode(Gtk.Application):
             baseline_snapshot = core.read_process_snapshot()
             notification_note = ""
             self.fullscreen_focus_requested = self.widgets["fullscreen_notification_focus"].get_active()
-            self.game_fullscreen_active = False
+            self.fullscreen_focus.stop()
             if self.widgets["notification_focus"].get_active():
                 try:
                     focus_result = self.notification_focus.enable()
@@ -362,7 +359,7 @@ class GamingMode(Gtk.Application):
                     "Session terminée. Le réglage Ne pas déranger n’a pas pu être restauré automatiquement.")
             self.widgets["activity"].set_text("Activité : session terminée.")
             self.fullscreen_focus_requested = False
-            self.game_fullscreen_active = False
+            self.fullscreen_focus.stop()
             self.launch_pid = None
             self.tracked_processes = {}
             self.process_baseline = {}
@@ -378,7 +375,7 @@ class GamingMode(Gtk.Application):
         # Never leave an opt-in notification change behind if the UI closes.
         self.notification_focus.restore()
         self.fullscreen_focus_requested = False
-        self.game_fullscreen_active = False
+        self.fullscreen_focus.stop()
         Gtk.Application.do_shutdown(self)
 
     def _on_process_finished(self, process, result, profile_name):
