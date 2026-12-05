@@ -38,7 +38,8 @@ class GamingModeRecoveryInstallTests(unittest.TestCase):
 
     def test_gtk4_runtime_is_included_in_live_desktop_packages(self):
         package_list = (
-            LIVE / "config" / "package-lists" / "phoenix-desktop.list.chroot"
+            ROOT / "build" / "live-image" / "config" / "package-lists"
+            / "phoenix-desktop.list.chroot"
         ).read_text(encoding="utf-8")
         self.assertIn("python3-gi", package_list)
         self.assertIn("gir1.2-gtk-4.0", package_list)
