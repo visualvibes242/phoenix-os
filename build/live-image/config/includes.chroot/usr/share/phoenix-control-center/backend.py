@@ -533,11 +533,13 @@ def begin_display_change(output_name, resolution, refresh_rate, rotation):
         state_path = os.path.join(runtime_dir, f"phoenix-display-{token}.json")
         decision_path = os.path.join(runtime_dir, f"phoenix-display-{token}.decision")
         result_path = os.path.join(runtime_dir, f"phoenix-display-{token}.result")
+        ready_path = os.path.join(runtime_dir, f"phoenix-display-{token}.ready")
         deadline = time.time() + DISPLAY_CHANGE_TIMEOUT_SECONDS
         state = {
             "restore_argv": restore_argv,
             "decision_path": decision_path,
             "result_path": result_path,
+            "ready_path": ready_path,
             "deadline": deadline,
         }
 
@@ -546,6 +548,9 @@ def begin_display_change(output_name, resolution, refresh_rate, rotation):
             json.dump(state, handle)
 
         helper_path = os.path.join(os.path.dirname(__file__), "display-rollback.py")
+        if not os.path.isfile(helper_path):
+            os.unlink(state_path)
+            return {"ok": False, "error": "The automatic rollback helper is missing; no display change was applied."}
         try:
             helper = subprocess.Popen(
                 [sys.executable, helper_path, state_path],
@@ -556,12 +561,27 @@ def begin_display_change(output_name, resolution, refresh_rate, rotation):
                 start_new_session=True,
             )
         except (OSError, subprocess.SubprocessError):
-            for path in (state_path, decision_path, result_path):
+            for path in (state_path, decision_path, result_path, ready_path):
                 try:
                     os.unlink(path)
                 except FileNotFoundError:
                     pass
             raise RuntimeError("The automatic rollback helper could not be started.")
+
+        ready_deadline = time.monotonic() + 2.0
+        while time.monotonic() < ready_deadline and not os.path.exists(ready_path):
+            if helper.poll() is not None:
+                break
+            time.sleep(0.05)
+        if not os.path.exists(ready_path):
+            if helper.poll() is None:
+                helper.terminate()
+            for path in (state_path, decision_path, result_path, ready_path):
+                try:
+                    os.unlink(path)
+                except FileNotFoundError:
+                    pass
+            return {"ok": False, "error": "The rollback helper did not become ready; no display change was applied."}
 
         apply_argv = [
             "xrandr", "--output", output_name,
