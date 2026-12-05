@@ -43,6 +43,7 @@ class PhoenixControlCenter(Gtk.Application):
         self.display_choices = []
         self.display_outputs = []
         self._building_display_ui = False
+        self.crop_widgets = {}
 
     def do_activate(self):
         window = Gtk.ApplicationWindow(application=self)
@@ -245,6 +246,66 @@ class PhoenixControlCenter(Gtk.Application):
         card.append(apply_button)
         card.append(self.display_widgets["outputs"])
         card.append(self.display_widgets["backlights"])
+        card.append(self._build_screen_cropper())
+
+    def _build_screen_cropper(self):
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        heading = Gtk.Label(label="Screen Cropper — preview only", xalign=0)
+        heading.add_css_class("card-title")
+        card.append(heading)
+        card.append(Gtk.Label(
+            label="Define a usable rectangle inside the current display. This prototype checks geometry only; it does not crop the physical signal or change your display.",
+            xalign=0, wrap=True,
+        ))
+        grid = Gtk.Grid(column_spacing=10, row_spacing=8)
+        fields = [
+            ("width", "Width (px)", "e.g. 1500"),
+            ("height", "Height (px)", "e.g. 900"),
+            ("x", "Left offset (px)", "0"),
+            ("y", "Top offset (px)", "0"),
+        ]
+        for row, (key, label_text, placeholder) in enumerate(fields):
+            label = Gtk.Label(label=label_text, xalign=0)
+            entry = Gtk.Entry()
+            entry.set_placeholder_text(placeholder)
+            entry.set_input_purpose(Gtk.InputPurpose.DIGITS)
+            grid.attach(label, 0, row, 1, 1)
+            grid.attach(entry, 1, row, 1, 1)
+            self.crop_widgets[key] = entry
+        card.append(grid)
+        analyze = Gtk.Button(label="Analyze crop area")
+        analyze.set_halign(Gtk.Align.START)
+        analyze.connect("clicked", self._analyze_screen_crop)
+        card.append(analyze)
+        result = Gtk.Label(label="Select a display, enter the usable rectangle and analyze it.", xalign=0, wrap=True)
+        result.add_css_class("status")
+        self.crop_widgets["result"] = result
+        card.append(result)
+        return card
+
+    def _analyze_screen_crop(self, _button):
+        output = self._selected_display()
+        if output is None:
+            self.crop_widgets["result"].set_text("No connected display is selected.")
+            return
+        values = {key: self.crop_widgets[key].get_text().strip() for key in ("width", "height", "x", "y")}
+        values["x"] = values["x"] or "0"
+        values["y"] = values["y"] or "0"
+        result = backend.analyze_screen_crop(
+            output["name"], values["width"], values["height"], values["x"], values["y"]
+        )
+        if not result.get("ok"):
+            bounds = ""
+            if result.get("display_width"):
+                bounds = f" Current bounds: {result['display_width']} × {result['display_height']} px."
+            self.crop_widgets["result"].set_text(result.get("error", "Analysis failed.") + bounds)
+            return
+        self.crop_widgets["result"].set_text(
+            f"Valid rectangle: {result['width']} × {result['height']} px at "
+            f"({result['x']}, {result['y']}). Remaining right: {result['right_remaining']} px; "
+            f"bottom: {result['bottom_remaining']} px. Area retained: {result['retained_percent']}%. "
+            "Geometry only — nothing has been applied."
+        )
 
     def _refresh_display_status(self):
         display = backend.read_display_status()
@@ -273,6 +334,14 @@ class PhoenixControlCenter(Gtk.Application):
         self.display_widgets["output_dropdown"].set_selected(selected)
         self._building_display_ui = False
         self._populate_display_modes()
+        selected_output = self._selected_display()
+        if selected_output and selected_output.get("current_mode"):
+            dimensions = selected_output["current_mode"].split("x")
+            if len(dimensions) == 2:
+                if not self.crop_widgets["width"].get_text():
+                    self.crop_widgets["width"].set_text(dimensions[0])
+                if not self.crop_widgets["height"].get_text():
+                    self.crop_widgets["height"].set_text(dimensions[1])
 
         outputs_box = self.display_widgets["outputs"]
         while child := outputs_box.get_first_child():
