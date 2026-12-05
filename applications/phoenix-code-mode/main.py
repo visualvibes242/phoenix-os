@@ -46,7 +46,10 @@ class PhoenixCodeMode(Gtk.Application):
             flags=Gio.ApplicationFlags.DEFAULT_FLAGS,
         )
         self.catalog = ToolCatalog()
+        self.custom_profile_store = CustomWorkspaceStore()
+        self.profile_load_error = None
         self.workspace_catalog = WorkspaceCatalog(self.catalog)
+        self._reload_workspace_catalog()
         self.project_history = ProjectHistory()
         self.history_container = None
         self.active_workspace_id = None
@@ -282,6 +285,14 @@ class PhoenixCodeMode(Gtk.Application):
         save_profile.connect("clicked", self._save_custom_profile)
         self.save_profile_button = save_profile
         custom_card.append(save_profile)
+        profile_file_actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        export_profiles = Gtk.Button(label="Exporter les profils…")
+        export_profiles.connect("clicked", self._choose_profile_export)
+        import_profiles = Gtk.Button(label="Importer des profils…")
+        import_profiles.connect("clicked", self._choose_profile_import)
+        profile_file_actions.append(export_profiles)
+        profile_file_actions.append(import_profiles)
+        custom_card.append(profile_file_actions)
         cancel_edit = Gtk.Button(label="Annuler la modification")
         cancel_edit.set_halign(Gtk.Align.START)
         cancel_edit.connect("clicked", self._reset_custom_profile_form)
@@ -380,6 +391,89 @@ class PhoenixCodeMode(Gtk.Application):
             self._set_status(f"Profil « {name} » enregistré localement.")
         except (OSError, ValueError) as error:
             self._set_status(f"Profil non enregistré : {error}")
+
+    def _profile_file_chooser(self, title, action, accept_label):
+        dialog = Gtk.FileChooserNative.new(
+            title, self.window, action, accept_label, "Annuler"
+        )
+        file_filter = Gtk.FileFilter()
+        file_filter.set_name("Profils Phoenix (*.json)")
+        file_filter.add_pattern("*.json")
+        dialog.add_filter(file_filter)
+        return dialog
+
+    def _choose_profile_export(self, _button):
+        dialog = self._profile_file_chooser(
+            "Exporter les profils personnalisés", Gtk.FileChooserAction.SAVE, "Exporter"
+        )
+        dialog.set_current_name("phoenix-profils.json")
+        dialog.connect("response", self._on_profile_export_selected)
+        dialog.show()
+
+    def _on_profile_export_selected(self, dialog, response):
+        target = dialog.get_file()
+        dialog.destroy()
+        if response != Gtk.ResponseType.ACCEPT or target is None or target.get_path() is None:
+            return
+        try:
+            count = self.custom_profile_store.export_profiles(target.get_path())
+            self._set_status(f"{count} profil(s) exporté(s) dans {target.get_path()}")
+        except (OSError, ValueError) as error:
+            self._set_status(f"Export impossible : {error}")
+
+    def _choose_profile_import(self, _button):
+        dialog = self._profile_file_chooser(
+            "Importer des profils personnalisés", Gtk.FileChooserAction.OPEN, "Vérifier"
+        )
+        dialog.connect("response", self._on_profile_import_selected)
+        dialog.show()
+
+    def _on_profile_import_selected(self, dialog, response):
+        source = dialog.get_file()
+        dialog.destroy()
+        if response != Gtk.ResponseType.ACCEPT or source is None or source.get_path() is None:
+            return
+        source_path = source.get_path()
+        try:
+            profiles = self.custom_profile_store.preview_import(
+                source_path, {item.tool_id for item in self.catalog.list_tools()}
+            )
+        except (OSError, ValueError) as error:
+            self._set_status(f"Import refusé : {error}")
+            return
+        names = "\n".join(f"• {profile.name}" for profile in profiles)
+        confirmation = Gtk.MessageDialog(
+            transient_for=self.window, modal=True,
+            message_type=Gtk.MessageType.QUESTION,
+            buttons=Gtk.ButtonsType.NONE,
+            text=f"Importer {len(profiles)} profil(s) ?",
+        )
+        confirmation.set_secondary_text(
+            f"{names}\n\nLes profils existants ne seront jamais remplacés. "
+            "En cas de conflit, l'importation entière sera refusée."
+        )
+        confirmation.add_button("Annuler", Gtk.ResponseType.CANCEL)
+        confirmation.add_button("Importer", Gtk.ResponseType.ACCEPT)
+        confirmation.connect(
+            "response", self._on_profile_import_confirmed, source_path
+        )
+        confirmation.present()
+
+    def _on_profile_import_confirmed(self, dialog, response, source_path):
+        dialog.destroy()
+        if response != Gtk.ResponseType.ACCEPT:
+            self._set_status("Importation annulée.")
+            return
+        try:
+            count = self.custom_profile_store.import_profiles(
+                source_path, {item.tool_id for item in self.catalog.list_tools()}
+            )
+            self._reload_workspace_catalog()
+            self._render_workspace_profiles()
+            self._render_custom_profiles()
+            self._set_status(f"{count} profil(s) importé(s) avec succès.")
+        except (OSError, ValueError) as error:
+            self._set_status(f"Import refusé : {error}")
 
     def _edit_custom_profile(self, _button, workspace_id):
         try:
