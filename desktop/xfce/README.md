@@ -2,6 +2,8 @@
 
 ## Objectif visuel
 
+La direction artistique et les règles communes sont détaillées dans [le système visuel Phoenix](../../docs/design-system.md). Ce document distingue les choix déjà présents dans le prototype des éléments encore à concevoir et à valider.
+
 Construire un bureau familier et personnalisable, inspiré de Windows 11 et de SteamOS sans les copier : barre compacte en bas, éléments visuellement équilibrés, fond sombre, accent Phoenix orange discret et animations sobres.
 
 ## Menu Phoenix — premier profil
