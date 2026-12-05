@@ -2,6 +2,7 @@ import os
 import signal
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 import sys
@@ -10,7 +11,7 @@ import core
 
 
 def process_stat(pid, starttime):
-    fields = ["S", "1"] + ["0"] * 18 + [str(starttime)]
+    fields = ["S", "1"] + ["0"] * 17 + [str(starttime)]
     return "{} (phoenix-launcher) {}\n".format(pid, " ".join(fields))
 
 
@@ -53,11 +54,11 @@ class GamingModeStopLauncherTests(unittest.TestCase):
         self.assertEqual(self.signals, [])
 
     def test_refuses_when_pidfd_support_is_unavailable(self):
-        result = core.terminate_process_if_identity(
-            self.pid, self.expected_starttime, str(self.proc_root),
-            pidfd_open=None, pidfd_send_signal=None)
-        # Explicit unavailable functions simulate an older runtime.
-        self.assertIn(result, ("unsupported", "signalled"))
+        with mock.patch.object(core.os, "pidfd_open", None):
+            with mock.patch.object(core.signal, "pidfd_send_signal", None):
+                result = core.terminate_process_if_identity(
+                    self.pid, self.expected_starttime, str(self.proc_root))
+        self.assertEqual(result, "unsupported")
 
     def test_does_not_signal_when_process_has_disappeared(self):
         (self.proc_root / str(self.pid) / "stat").unlink()
