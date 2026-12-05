@@ -36,6 +36,8 @@ class GamingMode(Gtk.Application):
         self.steam_game_seen = False
         self.launcher_finished_at = None
         self.notification_focus = core.XfceNotificationFocus()
+        self.fullscreen_focus_requested = False
+        self.game_fullscreen_active = False
 
     def do_activate(self):
         window = Gtk.ApplicationWindow(application=self)
@@ -118,10 +120,17 @@ class GamingMode(Gtk.Application):
         card.append(self.widgets["gamemode"])
         card.append(self.widgets["mangohud"])
         self.widgets["notification_focus"] = Gtk.CheckButton(
-            label="Activer Ne pas déranger pendant cette session (optionnel)")
+            label="Activer Ne pas déranger pendant toute la session (optionnel)")
+        self.widgets["notification_focus"].connect(
+            "toggled", self._on_focus_option_toggled, "session")
         card.append(self.widgets["notification_focus"])
+        self.widgets["fullscreen_notification_focus"] = Gtk.CheckButton(
+            label="Activer Ne pas déranger uniquement en plein écran")
+        self.widgets["fullscreen_notification_focus"].connect(
+            "toggled", self._on_focus_option_toggled, "fullscreen")
+        card.append(self.widgets["fullscreen_notification_focus"])
         notification_help = Gtk.Label(
-            label="Masque les bannières XFCE pendant la session ; les notifications restent consultables dans l’historique. Désactivé par défaut. Les alertes urgentes peuvent dépendre du comportement de la version de XFCE.",
+            label="Les deux modes sont exclusifs. Le mode plein écran exige une fenêtre X11 active dont le PID correspond à un processus de jeu suivi par Phoenix. Les notifications masquées restent consultables dans l’historique.",
             xalign=0, wrap=True)
         notification_help.add_css_class("muted")
         card.append(notification_help)
@@ -203,6 +212,43 @@ class GamingMode(Gtk.Application):
         except (OSError, ValueError) as error:
             self.widgets["status"].set_text("Enregistrement impossible : " + str(error))
 
+
+    def _on_focus_option_toggled(self, button, mode):
+        if not button.get_active():
+            return
+        other_key = "fullscreen_notification_focus" if mode == "session" else "notification_focus"
+        other = self.widgets.get(other_key)
+        if other is not None and other.get_active():
+            other.set_active(False)
+
+    def _update_fullscreen_focus(self):
+        if not self.fullscreen_focus_requested:
+            return
+        game_pids = set(self.tracked_processes) | set(self.delegated_processes)
+        window_info = core.read_active_window_info()
+        is_active = core.is_game_fullscreen_window(window_info, game_pids)
+        if is_active == self.game_fullscreen_active:
+            return
+        self.game_fullscreen_active = is_active
+        if is_active:
+            try:
+                result = self.notification_focus.enable()
+                if result == "enabled":
+                    note = "Plein écran détecté : Ne pas déranger activé."
+                else:
+                    note = "Plein écran détecté : Ne pas déranger était déjà actif."
+            except Exception as error:
+                note = "Plein écran détecté, mais Ne pas déranger indisponible : " + str(error)
+            self.widgets["status"].set_text(note)
+        else:
+            result = self.notification_focus.restore()
+            if result == "restored":
+                self.widgets["status"].set_text(
+                    "Sortie du plein écran : réglage Ne pas déranger précédent restauré.")
+            elif result == "not-restored":
+                self.widgets["status"].set_text(
+                    "Sortie du plein écran : restauration Ne pas déranger à vérifier.")
+
     def _launch_game(self, _button):
         if self.process is not None or self.tracked_processes or self.delegated_processes:
             self.widgets["status"].set_text(
@@ -220,6 +266,8 @@ class GamingMode(Gtk.Application):
             # Capture a baseline before launch for games delegated to an existing Steam daemon.
             baseline_snapshot = core.read_process_snapshot()
             notification_note = ""
+            self.fullscreen_focus_requested = self.widgets["fullscreen_notification_focus"].get_active()
+            self.game_fullscreen_active = False
             if self.widgets["notification_focus"].get_active():
                 try:
                     focus_result = self.notification_focus.enable()
@@ -274,6 +322,7 @@ class GamingMode(Gtk.Application):
         }
         if delegated_matches:
             self.steam_game_seen = True
+        self._update_fullscreen_focus()
         if matches:
             names = ", ".join(sorted({item["matched_name"] for item in matches}))[:160]
             self.widgets["activity"].set_text(
@@ -312,6 +361,8 @@ class GamingMode(Gtk.Application):
                 self.widgets["status"].set_text(
                     "Session terminée. Le réglage Ne pas déranger n’a pas pu être restauré automatiquement.")
             self.widgets["activity"].set_text("Activité : session terminée.")
+            self.fullscreen_focus_requested = False
+            self.game_fullscreen_active = False
             self.launch_pid = None
             self.tracked_processes = {}
             self.process_baseline = {}
@@ -326,6 +377,8 @@ class GamingMode(Gtk.Application):
     def do_shutdown(self):
         # Never leave an opt-in notification change behind if the UI closes.
         self.notification_focus.restore()
+        self.fullscreen_focus_requested = False
+        self.game_fullscreen_active = False
         Gtk.Application.do_shutdown(self)
 
     def _on_process_finished(self, process, result, profile_name):
