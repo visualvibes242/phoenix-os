@@ -16,7 +16,10 @@ def main():
             state = json.load(handle)
         decision_path = state["decision_path"]
         result_path = state["result_path"]
+        ready_path = state["ready_path"]
         deadline = float(state["deadline"])
+        with open(ready_path, "w", encoding="ascii") as ready:
+            ready.write("ready")
         decision = None
         while time.time() < deadline:
             try:
@@ -25,6 +28,20 @@ def main():
                 break
             except FileNotFoundError:
                 time.sleep(0.2)
+
+        if decision is None:
+            try:
+                with open(decision_path, encoding="ascii") as handle:
+                    late_decision = handle.read().strip()
+                if (
+                    late_decision == "keep"
+                    and os.path.getmtime(decision_path) <= deadline
+                ):
+                    decision = "keep"
+                elif late_decision == "revert":
+                    decision = "revert"
+            except FileNotFoundError:
+                pass
 
         if decision == "keep":
             outcome = {"status": "kept"}
@@ -41,7 +58,11 @@ def main():
     except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError):
         return 1
     finally:
-        for path in (locals().get("state_path"),):
+        for path in (
+            locals().get("state_path"),
+            locals().get("ready_path"),
+            locals().get("decision_path"),
+        ):
             if path:
                 try:
                     os.unlink(path)
