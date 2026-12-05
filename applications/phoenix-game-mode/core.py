@@ -192,6 +192,70 @@ def read_temperature_celsius(sys_root="/sys"):
     return round(max(readings), 1) if readings else None
 
 
+
+PERFORMANCE_PROFILES = {
+    "balanced": {
+        "name": "Équilibré",
+        "description": "Compromis général ; aucun réglage système n’est modifié.",
+    },
+    "performance": {
+        "name": "Performance",
+        "description": "Profil orienté réactivité ; les optimisations système restent à implémenter et valider.",
+    },
+    "economy": {
+        "name": "Économie",
+        "description": "Profil orienté sobriété ; aucune limite CPU ou modification matérielle n’est appliquée à ce stade.",
+    },
+}
+
+
+def evaluate_performance_policy(profile_id, metrics):
+    """Evaluate a requested game profile and return advisory-only safety guidance."""
+    if profile_id not in PERFORMANCE_PROFILES:
+        raise ValueError("Profil de performances inconnu.")
+    metrics = metrics if isinstance(metrics, dict) else {}
+    memory = metrics.get("memory") or {}
+    temperature = metrics.get("temperature_c")
+    memory_percent = memory.get("percent")
+    try:
+        temperature = float(temperature) if temperature is not None else None
+    except (TypeError, ValueError):
+        temperature = None
+    try:
+        memory_percent = float(memory_percent) if memory_percent is not None else None
+    except (TypeError, ValueError):
+        memory_percent = None
+
+    warnings = []
+    suggested_profile = profile_id
+    thermal_state = "unknown"
+    if temperature is not None and 0 <= temperature <= 150:
+        if temperature >= 95:
+            thermal_state = "critical"
+            suggested_profile = "economy"
+            warnings.append("Température critique détectée : privilégier le profil Économie et vérifier le refroidissement.")
+        elif temperature >= 85:
+            thermal_state = "hot"
+            suggested_profile = "economy"
+            warnings.append("Température élevée : le profil Performance est déconseillé.")
+        else:
+            thermal_state = "normal"
+
+    if memory_percent is not None and 0 <= memory_percent <= 100:
+        if memory_percent >= 95:
+            warnings.append("Mémoire presque saturée : fermer les applications inutiles peut éviter la pagination.")
+        elif memory_percent >= 85:
+            warnings.append("Pression mémoire élevée : surveiller les applications ouvertes.")
+
+    return {
+        "requested_profile": profile_id,
+        "suggested_profile": suggested_profile,
+        "thermal_state": thermal_state,
+        "warnings": warnings,
+        "advisory_only": True,
+    }
+
+
 def read_system_metrics(previous_cpu=None, proc_root="/proc", sys_root="/sys"):
     """Read lightweight Linux CPU, RAM and thermal metrics without extra dependencies."""
     proc = Path(proc_root)
