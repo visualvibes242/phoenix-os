@@ -247,7 +247,7 @@ class GamingMode(Gtk.Application):
         self.widgets["stop_launcher"].connect("clicked", self._on_stop_launcher_clicked)
         session_card.append(self.widgets["stop_launcher"])
         stop_help = Gtk.Label(
-            label="Cette action ne ferme pas le jeu ni ses processus enfants. Indisponible pour Steam, dont le lanceur peut être le client déjà ouvert.",
+            label="Seul le processus racine sera ciblé. Si la commande lancée est directement le jeu, celui-ci sera arrêté. Les processus enfants ne sont pas ciblés. Indisponible pour Steam.",
             xalign=0, wrap=True)
         stop_help.add_css_class("muted")
         session_card.append(stop_help)
@@ -625,8 +625,9 @@ class GamingMode(Gtk.Application):
         self._present_confirmation(
             "Arrêter ce lanceur ?",
             "Phoenix enverra SIGTERM uniquement au processus lanceur qu’il a démarré "
-            "et dont l’identité sera revérifiée. Le jeu et les processus enfants ne "
-            "seront pas arrêtés ; ils peuvent continuer à fonctionner. Continuer ?",
+            "et dont l’identité sera revérifiée. Seul ce processus racine sera ciblé. "
+            "Si la commande lancée est directement le jeu, celui-ci sera arrêté. "
+            "Les processus enfants ne seront pas ciblés. Continuer ?",
             "Envoyer SIGTERM",
             self._on_stop_launcher_response,
             pid,
