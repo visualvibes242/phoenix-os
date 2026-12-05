@@ -30,7 +30,7 @@ class ProjectHistory:
             raw = self.file_path.read_text(encoding="utf-8")
         except FileNotFoundError:
             return self._empty()
-        except OSError as exc:
+        except (OSError, UnicodeError) as exc:
             raise ValueError("Impossible de lire l'historique local") from exc
         try:
             data = json.loads(raw)
