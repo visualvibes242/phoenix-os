@@ -35,6 +35,7 @@ class GamingMode(Gtk.Application):
         self.delegated_processes = {}
         self.steam_game_seen = False
         self.launcher_finished_at = None
+        self.notification_focus = core.XfceNotificationFocus()
 
     def do_activate(self):
         window = Gtk.ApplicationWindow(application=self)
@@ -116,6 +117,14 @@ class GamingMode(Gtk.Application):
             label="Afficher MangoHud si installé (FPS et métriques compatibles)")
         card.append(self.widgets["gamemode"])
         card.append(self.widgets["mangohud"])
+        self.widgets["notification_focus"] = Gtk.CheckButton(
+            label="Activer Ne pas déranger pendant cette session (optionnel)")
+        card.append(self.widgets["notification_focus"])
+        notification_help = Gtk.Label(
+            label="Masque les bannières XFCE pendant la session ; les notifications restent consultables dans l’historique. Désactivé par défaut. Les alertes urgentes peuvent dépendre du comportement de la version de XFCE.",
+            xalign=0, wrap=True)
+        notification_help.add_css_class("muted")
+        card.append(notification_help)
         root.append(card)
 
         buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
@@ -210,6 +219,16 @@ class GamingMode(Gtk.Application):
                      Gio.SubprocessFlags.STDERR_SILENCE)
             # Capture a baseline before launch for games delegated to an existing Steam daemon.
             baseline_snapshot = core.read_process_snapshot()
+            notification_note = ""
+            if self.widgets["notification_focus"].get_active():
+                try:
+                    focus_result = self.notification_focus.enable()
+                    if focus_result == "enabled":
+                        notification_note = " Ne pas déranger activé pour cette session."
+                    else:
+                        notification_note = " Ne pas déranger était déjà activé ; état conservé."
+                except (OSError, RuntimeError, Exception) as error:
+                    notification_note = " Mode notifications non activé : " + str(error)
             self.process = Gio.Subprocess.new(argv, flags)
             self.process_baseline = {
                 pid: item["starttime"] for pid, item in baseline_snapshot.items()
@@ -222,8 +241,9 @@ class GamingMode(Gtk.Application):
             GLib.timeout_add_seconds(1, self._refresh_activity)
             self.process.wait_async(None, self._on_process_finished, profile["name"])
             self.widgets["status"].set_text(
-                "Lanceur de « " + profile["name"] + " » démarré. Surveillance de son arbre de processus.")
+                "Lanceur de « " + profile["name"] + " » démarré. Surveillance de son arbre de processus." + notification_note)
         except (ValueError, GLib.Error, OSError) as error:
+            self.notification_focus.restore()
             self.process = None
             self.widgets["status"].set_text("Impossible de lancer : " + str(error))
 
@@ -284,6 +304,13 @@ class GamingMode(Gtk.Application):
                 self.widgets["activity"].set_text(
                     "Activité : attente d’un jeu lancé par Steam (fenêtre de détection de 90 s).")
                 return GLib.SOURCE_CONTINUE
+            restore_result = self.notification_focus.restore()
+            if restore_result == "restored":
+                self.widgets["status"].set_text(
+                    "Session terminée. Réglage Ne pas déranger précédent restauré.")
+            elif restore_result == "not-restored":
+                self.widgets["status"].set_text(
+                    "Session terminée. Le réglage Ne pas déranger n’a pas pu être restauré automatiquement.")
             self.widgets["activity"].set_text("Activité : session terminée.")
             self.launch_pid = None
             self.tracked_processes = {}
@@ -296,6 +323,11 @@ class GamingMode(Gtk.Application):
         else:
             self.widgets["activity"].set_text("Activité : attente du premier relevé de processus…")
         return GLib.SOURCE_CONTINUE
+    def do_shutdown(self):
+        # Never leave an opt-in notification change behind if the UI closes.
+        self.notification_focus.restore()
+        Gtk.Application.do_shutdown(self)
+
     def _on_process_finished(self, process, result, profile_name):
         try:
             process.wait_finish(result)
