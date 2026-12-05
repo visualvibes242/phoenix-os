@@ -92,6 +92,10 @@ class GamingMode(Gtk.Application):
             xalign=0, wrap=True)
         self.widgets["performance_policy"].add_css_class("muted")
         performance_card.append(self.widgets["performance_policy"])
+        self.widgets["performance_capabilities"] = Gtk.Label(
+            label="Détection des capacités énergétiques…", xalign=0, wrap=True)
+        self.widgets["performance_capabilities"].add_css_class("muted")
+        performance_card.append(self.widgets["performance_capabilities"])
         root.append(performance_card)
 
         card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
