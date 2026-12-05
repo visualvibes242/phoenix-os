@@ -80,5 +80,16 @@ class GamingModeTaskbarIntegrationTests(unittest.TestCase):
         self.assertEqual(source.read_text(encoding="utf-8"), live.read_text(encoding="utf-8"))
 
 
+    def test_stop_launcher_is_limited_to_verified_non_steam_launcher(self):
+        source = (ROOT / "applications/phoenix-game-mode/main.py").read_text(encoding="utf-8")
+        self.assertIn('Gtk.Button(label="Arrêter le lanceur…")', source)
+        self.assertIn('self.session_profile != "steam"', source)
+        self.assertIn('self.session_profile == "steam"', source)
+        self.assertIn('core.terminate_process_if_identity(pid, starttime)', source)
+        self.assertIn('self._present_confirmation(', source)
+        self.assertIn('les processus enfants ne seront pas arrêtés', source)
+        self.assertIn('self._update_stop_launcher_sensitivity()', source)
+
+
 if __name__ == "__main__":
     unittest.main()
