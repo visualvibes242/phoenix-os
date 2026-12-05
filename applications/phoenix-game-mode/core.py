@@ -1,6 +1,7 @@
 """Safe, dependency-light helpers for Phoenix Gaming Mode."""
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -706,13 +707,14 @@ def performance_state_path_from_env(env=None):
 class CpuGovernorSession:
     """Apply a user-confirmed cpufreq governor and restore it conservatively."""
 
-    def __init__(self, state_path, sys_root="/sys", access=os.access):
+    def __init__(self, state_path, sys_root="/sys", access=os.access, which=shutil.which):
         self.state_path = Path(state_path)
         self.sys_root = Path(sys_root)
         self.access = access
+        self.which = which
 
     def _governor_path(self, cpu):
-        if not isinstance(cpu, str) or not __import__("re").fullmatch(r"cpu[0-9]+", cpu):
+        if not isinstance(cpu, str) or not re.fullmatch(r"cpu[0-9]+", cpu):
             raise ValueError("Identifiant CPU invalide.")
         return self.sys_root / "devices/system/cpu" / cpu / "cpufreq" / "scaling_governor"
 
@@ -747,7 +749,7 @@ class CpuGovernorSession:
         if self.has_pending_session():
             raise RuntimeError("Une session de performances précédente doit d’abord être restaurée.")
         capabilities = detect_performance_capabilities(
-            str(self.sys_root), access=self.access)
+            str(self.sys_root), access=self.access, which=self.which)
         if capabilities.get("selected_backend") != "cpufreq":
             raise RuntimeError("Application indisponible : seul le backend cpufreq est pris en charge ici.")
         plan = build_performance_plan(profile_id, capabilities)
