@@ -12,6 +12,8 @@ sys.path.insert(
 from core import (
     ToolCatalog,
     ToolSpec,
+    WorkspaceCatalog,
+    WorkspaceSpec,
     build_launch_command,
     launch_tool,
     validate_project_directory,
@@ -101,6 +103,47 @@ class LaunchPreparationTests(unittest.TestCase):
             with self.assertRaises(FileNotFoundError):
                 launch_tool(spec, popen=popen)
         popen.assert_not_called()
+
+
+class WorkspaceCatalogTests(unittest.TestCase):
+    def test_default_profiles_cover_the_expected_activities(self):
+        catalog = WorkspaceCatalog()
+        ids = [workspace.workspace_id for workspace in catalog.list_workspaces()]
+        self.assertEqual(
+            ids,
+            ["general-dev", "python", "web-node", "networking", "gns3-lab", "3d-creation"],
+        )
+
+    def test_profile_inspection_reports_only_its_declared_tools(self):
+        tools = ToolCatalog((
+            ToolSpec("editor", "Editor", "editor", "editor", "Test"),
+            ToolSpec("python", "Python", "language", "python3", "Test"),
+        ))
+        profiles = (WorkspaceSpec("python", "Python", "Python work", ("editor", "python")),)
+        catalog = WorkspaceCatalog(tools, profiles)
+        with patch("core.shutil.which", side_effect=["/usr/bin/editor", None]):
+            result = catalog.inspect("python")
+        self.assertEqual([item.spec.tool_id for item in result], ["editor", "python"])
+        self.assertTrue(result[0].available)
+        self.assertFalse(result[1].available)
+
+    def test_unknown_tool_in_profile_is_rejected(self):
+        profile = WorkspaceSpec("broken", "Broken", "Invalid profile", ("missing",))
+        with self.assertRaises(ValueError):
+            WorkspaceCatalog(ToolCatalog(), (profile,))
+
+    def test_duplicate_workspace_ids_are_rejected(self):
+        profile = WorkspaceSpec("python", "Python", "Python work", ("python",))
+        with self.assertRaises(ValueError):
+            WorkspaceCatalog(ToolCatalog(), (profile, profile))
+
+    def test_unknown_workspace_is_rejected(self):
+        with self.assertRaises(ValueError):
+            WorkspaceCatalog().get("unknown")
+
+    def test_workspace_requires_unique_tools(self):
+        with self.assertRaises(ValueError):
+            WorkspaceSpec("python", "Python", "Python work", ("python", "python"))
 
 
 if __name__ == "__main__":
