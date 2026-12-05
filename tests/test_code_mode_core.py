@@ -88,6 +88,24 @@ class LaunchPreparationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_launch_command(spec, "/usr/bin/editor", "/missing/phoenix-project")
 
+    def test_launch_applies_extra_arguments_and_custom_working_directory(self):
+        spec = ToolSpec("editor", "Editor", "editor", "editor", "Test", True)
+        with tempfile.TemporaryDirectory() as project, tempfile.TemporaryDirectory() as custom:
+            argv, cwd = build_launch_command(
+                spec, "/usr/bin/editor", project,
+                ("--new-window", "--reuse-window"), custom,
+            )
+        self.assertEqual(argv, [
+            "/usr/bin/editor", "--new-window", "--reuse-window",
+            str(Path(project).resolve()),
+        ])
+        self.assertEqual(cwd, Path(custom).resolve())
+
+    def test_launch_rejects_invalid_extra_arguments(self):
+        spec = ToolSpec("editor", "Editor", "editor", "editor", "Test")
+        with self.assertRaises(ValueError):
+            build_launch_command(spec, "/usr/bin/editor", extra_arguments=("--bad\\x00arg",))
+
     def test_launch_uses_argument_list_and_disables_shell(self):
         spec = ToolSpec("editor", "Editor", "editor", "editor", "Test", True)
         with tempfile.TemporaryDirectory() as directory:
