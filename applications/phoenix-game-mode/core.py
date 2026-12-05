@@ -185,3 +185,70 @@ def read_system_metrics(previous_cpu=None, proc_root="/proc", sys_root="/sys"):
         "memory": memory,
         "temperature_c": read_temperature_celsius(sys_root),
     }
+
+
+def parse_process_stat(stat_text):
+    """Parse PID, command name, parent PID, state and start time from /proc/PID/stat."""
+    left = stat_text.find("(")
+    right = stat_text.rfind(")")
+    if left <= 0 or right <= left:
+        raise ValueError("Entrée /proc/PID/stat invalide.")
+    try:
+        pid = int(stat_text[:left].strip())
+        name = stat_text[left + 1:right]
+        fields = stat_text[right + 1:].split()
+        if len(fields) < 20:
+            raise ValueError("Entrée de processus incomplète.")
+        return {
+            "pid": pid,
+            "name": name,
+            "state": fields[0],
+            "ppid": int(fields[1]),
+            "starttime": int(fields[19]),
+        }
+    except (ValueError, IndexError) as error:
+        raise ValueError("Entrée de processus invalide.") from error
+
+
+def read_process_snapshot(proc_root="/proc"):
+    """Read a best-effort process table; disappearing/inaccessible PIDs are skipped."""
+    snapshot = {}
+    for entry in Path(proc_root).iterdir():
+        if not entry.name.isdigit():
+            continue
+        try:
+            process = parse_process_stat((entry / "stat").read_text(encoding="ascii"))
+            if process["state"] != "Z":
+                snapshot[process["pid"]] = process
+        except (OSError, ValueError):
+            continue
+    return snapshot
+
+
+def collect_process_tree(snapshot, root_pid, known_processes=None):
+    """Track descendants of a launched PID, retaining known children after reparenting."""
+    tracked = {}
+    known_processes = known_processes or {}
+    for pid, starttime in known_processes.items():
+        current = snapshot.get(pid)
+        if current and current["starttime"] == starttime:
+            tracked[pid] = starttime
+    root = snapshot.get(int(root_pid)) if root_pid is not None else None
+    if root:
+        tracked[root["pid"]] = root["starttime"]
+
+    changed = True
+    while changed:
+        changed = False
+        parent_ids = set(tracked)
+        for process in snapshot.values():
+            if process["ppid"] in parent_ids and process["pid"] not in tracked:
+                tracked[process["pid"]] = process["starttime"]
+                changed = True
+
+    details = [
+        snapshot[pid] for pid, starttime in tracked.items()
+        if pid in snapshot and snapshot[pid]["starttime"] == starttime
+    ]
+    details.sort(key=lambda item: item["pid"])
+    return tracked, details
