@@ -69,5 +69,14 @@ class GamingModeStopLauncherTests(unittest.TestCase):
         self.assertEqual(self.signals, [])
 
 
+    def test_helper_uses_pidfd_and_never_targets_process_groups(self):
+        source = (Path(__file__).resolve().parents[1] /
+                  "applications/phoenix-game-mode/core.py").read_text(encoding="utf-8")
+        self.assertIn("os.pidfd_open", source)
+        self.assertIn("signal.pidfd_send_signal", source)
+        self.assertIn("signal.SIGTERM", source)
+        self.assertNotIn("os.killpg", source)
+
+
 if __name__ == "__main__":
     unittest.main()
