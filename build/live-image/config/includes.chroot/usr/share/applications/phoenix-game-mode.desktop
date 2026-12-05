@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Phoenix Gaming Mode
+Comment=Manage game profiles and launch games
+Exec=python3 /usr/share/phoenix-game-mode/main.py
+Icon=applications-games
+Terminal=false
+Categories=Game;
+StartupNotify=true
