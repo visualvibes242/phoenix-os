@@ -299,6 +299,106 @@ def inspect_project_environment(path: str | Path) -> ProjectEnvironment:
         node_modules_present, tuple(recommendations),
     )
 
+
+@dataclass(frozen=True)
+class PreparationAction:
+    action_id: str
+    title: str
+    command: tuple[str, ...]
+    working_directory: Path
+    explanation: str
+
+
+@dataclass
+class PreparationProcess:
+    process: subprocess.Popen
+    log_path: Path
+    log_handle: object
+
+    def poll(self) -> int | None:
+        code = self.process.poll()
+        if code is not None and not self.log_handle.closed:
+            self.log_handle.flush()
+            self.log_handle.close()
+        return code
+
+    def cancel(self) -> None:
+        if self.process.poll() is None:
+            self.process.terminate()
+
+
+def build_preparation_actions(path: str | Path) -> tuple[PreparationAction, ...]:
+    """Return allowlisted preparation actions; never executes them."""
+    import sys
+
+    project = validate_project_directory(path)
+    try:
+        names = {entry.name for entry in project.iterdir()}
+    except OSError as exc:
+        raise ValueError("Project directory cannot be inspected") from exc
+    actions: list[PreparationAction] = []
+    if any(name in names for name in ("pyproject.toml", "requirements.txt", "Pipfile", "setup.py", "setup.cfg")):
+        if not any((project / name).is_dir() for name in (".venv", "venv", "env")):
+            actions.append(PreparationAction(
+                "python-venv", "Créer l'environnement Python .venv",
+                (sys.executable, "-m", "venv", str(project / ".venv")),
+                project, "Crée uniquement .venv ; aucune dépendance du projet n'est installée.",
+            ))
+        if "requirements.txt" in names and (project / ".venv").is_dir():
+            python = project / ".venv" / "bin" / "python"
+            if python.is_file():
+                actions.append(PreparationAction(
+                    "python-requirements", "Installer requirements.txt (roues binaires uniquement)",
+                    (str(python), "-m", "pip", "install", "--only-binary=:all:", "-r", "requirements.txt"),
+                    project, "Utilise l'environnement .venv et refuse les paquets nécessitant une compilation source.",
+                ))
+    if "package.json" in names and "package-lock.json" in names and not (project / "node_modules").exists():
+        npm = shutil.which("npm")
+        if npm:
+            actions.append(PreparationAction(
+                "node-npm-ci", "Installer les dépendances Node.js (scripts désactivés)",
+                (npm, "ci", "--ignore-scripts"), project,
+                "Suit package-lock.json et désactive les scripts lifecycle npm.",
+            ))
+    return tuple(actions)
+
+
+def start_preparation(action: PreparationAction) -> PreparationProcess:
+    """Start one previously displayed allowlisted action and persist its output privately."""
+    import os
+
+    project = validate_project_directory(action.working_directory)
+    state_home = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local" / "state"))
+    log_dir = state_home / "phoenix-code-mode" / "logs"
+    log_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+    try:
+        log_dir.chmod(0o700)
+    except OSError:
+        pass
+    stamp = __import__("datetime").datetime.now().strftime("%Y%m%d-%H%M%S")
+    log_path = log_dir / f"{stamp}-{action.action_id}.log"
+    handle = log_path.open("x", encoding="utf-8")
+    try:
+        handle.write(f"Action: {action.title}\\nDossier: {project}\\nCommande: {list(action.command)!r}\\n\\n")
+        handle.flush()
+        process = subprocess.Popen(
+            list(action.command), cwd=str(project), stdin=subprocess.DEVNULL,
+            stdout=handle, stderr=subprocess.STDOUT, shell=False, close_fds=True,
+            start_new_session=True,
+        )
+    except Exception:
+        handle.close()
+        try:
+            log_path.unlink()
+        except OSError:
+            pass
+        raise
+    try:
+        log_path.chmod(0o600)
+    except OSError:
+        pass
+    return PreparationProcess(process, log_path, handle)
+
 def validate_project_directory(path: str | Path) -> Path:
     """Resolve an existing project directory; never create or execute anything."""
     if not isinstance(path, (str, Path)) or not str(path).strip():
