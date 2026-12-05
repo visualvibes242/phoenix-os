@@ -25,7 +25,7 @@ The Live image configures `Super+G` (Windows key + G) in the XFCE keyboard-short
 
 ## Performance profiles (advisory prototype)
 
-- The UI exposes three user-selected intentions: Balanced, Performance and Economy. The selection currently lives only for the running app session; it does not change CPU governors, frequencies, process priorities, services, compositor settings or game graphics.
+- The UI exposes three user-selected intentions: Balanced, Performance and Economy. Selecting a profile alone changes nothing. A separate, explicit confirmation is required before the supported temporary CPU governor adjustment is applied.
 - The policy engine evaluates the available system temperature reading and RAM pressure. At 85 °C it recommends Economy; at 95 °C it marks the thermal state critical and recommends Economy. At 85% RAM use it warns about memory pressure; at 95% it warns that memory is nearly saturated.
 - The temperature reader reports the highest available thermal-zone/hwmon sensor, which is not guaranteed to be the CPU or GPU sensor. Missing or invalid sensor readings remain unknown; Phoenix does not invent values.
 - These are conservative advisory thresholds, not hardware-enforced thermal limits. The prototype does not automatically switch profiles, throttle hardware, close applications or promise higher FPS. Real thresholds and any future reversible actions require testing on supported hardware first.
@@ -34,7 +34,7 @@ The Live image configures `Super+G` (Windows key + G) in the XFCE keyboard-short
 
 - Phoenix inspects available CPU `cpufreq` governor files and read/write permissions, detects `powerprofilesctl` and reads its current profile when possible, and checks whether the optional `gamemoderun`/`gamemoded` binaries exist.
 - If both Power Profiles Daemon and `cpufreq` are present, the planning layer selects Power Profiles Daemon as the single management backend; it does not propose simultaneous control paths.
-- A declarative plan can identify a profile target (`balanced`/`performance`/`power-saver`, or a supported CPU governor) and the CPUs where it is exposed. This is only a proposal requiring future explicit confirmation.
+- A declarative plan identifies a possible target (`balanced`/`performance`/`power-saver`, or a supported CPU governor) and the CPU interfaces where it is exposed. The current UI can apply only the cpufreq plan after explicit confirmation; Power Profiles Daemon remains proposal-only.
 - The first apply/restore prototype supports only CPU `cpufreq` governors, and only when every detected CPU interface is writable and supports the same target. Power Profiles Daemon is detection-only in this iteration to prevent competing control paths.
 - Applying requires an explicit confirmation in the UI. Phoenix writes a private session snapshot before changing anything, verifies each write, restores the original governor when the game session ends or Gaming Mode closes, and offers manual recovery after an interrupted run.
 - Restoration is conditional: Phoenix restores a value only if it still equals the value Phoenix applied. If the user or another service changed it, Phoenix preserves that external change and keeps a recovery record for review. The snapshot is stored under `$XDG_STATE_HOME/phoenix-os/` (or `~/.local/state/phoenix-os/`) with restrictive file permissions.
