@@ -15,13 +15,15 @@ The user has 15 seconds to choose **Keep this display** or **Revert now**. If th
 - The rollback helper is a separate process, but it is not a system service. A crash, forced termination, session teardown, X server failure or system power loss may still prevent rollback. The test plan must exercise failure cases before normal use.
 - No privileged service, sudo rule, shell command string or direct sysfs write is introduced.
 - Only outputs, resolutions, refresh rates and orientations found in a fresh RandR inventory are accepted.
-- The first prototype reads backlight state only; it does not write brightness.
+- Brightness can be changed only when a detected sysfs backlight is writable by the logged-in user and `brightnessctl` is installed. The UI requires an explicit Apply action and restricts the range to 5–100% to reduce the risk of accidentally making the panel unusably dark.
+- The backend rechecks the device path and write permission immediately before every change, invokes `brightnessctl` with an argument array (no shell), and never requests sudo or uses a custom privileged helper.
+- A failed permission check leaves the device read-only. The presence of a backlight device alone does not imply that brightness control is available.
 - Virtual machines can validate parsing and UI flow but cannot validate the physical panel, Intel driver, firmware, backlight or damaged screen.
 
 ## Planned phases
 
 1. **Harden display transactions:** validate timeout, explicit revert, keep confirmation, app termination, helper startup failure, helper crash, rejected modes, disconnected outputs and multi-monitor layouts.
-2. **Brightness:** evaluate brightnessctl and desktop-session authorization. Never add an unrestricted root helper.
+2. **Brightness:** the initial user-session implementation is in place; validate udev permissions, slider behavior, command errors and real panel response before relying on it.
 3. **Screen Cropper:** investigate a reversible cropped workspace using the selected X11 stack. RandR framebuffer, transform and panning behavior varies by driver. Cropping the desktop does not repair a physically damaged panel and is not guaranteed to solve a damaged-screen problem.
 4. **Profiles:** save and restore named layouts only after transaction handling is stable, with validation against currently connected hardware.
 
