@@ -17,7 +17,6 @@ headerbar { background: #202630; border: 0; }
 .subtitle { color: #AAB5C2; }
 .card { background: #202630; border: 1px solid #303B49; border-radius: 10px; padding: 14px; }
 .control-tile { padding: 12px; border-radius: 9px; }
-.control-grid { border-spacing: 10px; }
 .control-tile button { min-height: 34px; padding: 4px 12px; }
 .section-heading { color: #E8EDF3; font-weight: 650; margin-top: 4px; }
 .card-title { color: #E8EDF3; font-weight: 600; }
@@ -162,6 +161,8 @@ class PhoenixControlCenter(Gtk.Application):
         grid.add_css_class("control-grid")
         grid.set_column_homogeneous(True)
         grid.set_row_homogeneous(False)
+        grid.set_column_spacing(12)
+        grid.set_row_spacing(12)
         grid.set_hexpand(True)
 
         network_card = self._card(
