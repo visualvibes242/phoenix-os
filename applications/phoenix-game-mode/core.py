@@ -3,6 +3,7 @@ import json
 import os
 import re
 import shlex
+import signal
 import shutil
 import subprocess
 import tempfile
@@ -325,6 +326,41 @@ def read_process_snapshot(proc_root="/proc"):
         except (OSError, ValueError):
             continue
     return snapshot
+
+
+
+def terminate_process_if_identity(pid, expected_starttime, proc_root="/proc",
+                                  pidfd_open=None, pidfd_send_signal=None):
+    """Send SIGTERM only through a pidfd bound to the expected process identity."""
+    if not isinstance(pid, int) or pid <= 0 or not isinstance(expected_starttime, int):
+        return "invalid-identity"
+    pidfd_open = pidfd_open or getattr(os, "pidfd_open", None)
+    pidfd_send_signal = pidfd_send_signal or getattr(signal, "pidfd_send_signal", None)
+    if pidfd_open is None or pidfd_send_signal is None:
+        return "unsupported"
+    try:
+        pidfd = pidfd_open(pid, 0)
+    except ProcessLookupError:
+        return "already-exited"
+    except OSError:
+        return "unavailable"
+    try:
+        stat_path = Path(proc_root) / str(pid) / "stat"
+        try:
+            current = parse_process_stat(stat_path.read_text(encoding="ascii"))
+        except (OSError, ValueError):
+            return "already-exited"
+        if current["pid"] != pid or current["starttime"] != expected_starttime:
+            return "identity-mismatch"
+        try:
+            pidfd_send_signal(pidfd, signal.SIGTERM, None, 0)
+        except ProcessLookupError:
+            return "already-exited"
+        except OSError:
+            return "signal-failed"
+        return "signalled"
+    finally:
+        os.close(pidfd)
 
 
 def collect_process_tree(snapshot, root_pid, known_processes=None):
