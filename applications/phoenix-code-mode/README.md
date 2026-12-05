@@ -11,7 +11,9 @@ Phoenix Code Mode est le point d'entrée modulaire des outils de programmation e
 - Chaque profil affiche uniquement ses outils requis, leur disponibilité locale et les actions d'ouverture compatibles ; choisir un profil ne lance aucun programme.
 - Sélection d'un dossier de projet et analyse locale à la demande.
 - Vérification des versions Python, Node.js et npm, des manifestes, environnements virtuels et fichiers de verrouillage ; inspection des noms uniquement, sans exécuter de code du projet.
-- Recommandations de préparation non exécutées : environnement Python `.venv` et installation Node.js avec scripts de cycle de vie désactivés (`--ignore-scripts`) lorsque le verrouillage le permet.
+- Préparations explicites après confirmation : création de `.venv`, installation de `requirements.txt` dans cet environnement avec `--only-binary=:all:`, et `npm ci --ignore-scripts` si `package-lock.json` existe.
+- Annulation par terminaison du processus, suivi de l'état et code de sortie ; une annulation n'efface pas automatiquement les fichiers ou paquets déjà créés.
+- Journal local par opération dans `$XDG_STATE_HOME/phoenix-code-mode/logs` (ou `~/.local/state/...`), avec permissions restrictives lorsque le système de fichiers les prend en charge.
 - Détection superficielle des marqueurs Python, Web/Node.js, Git, conteneurs, GNS3 et Blender à la racine du projet.
 - Suggestions d'outils associées avec vérification de leur présence ; aucune commande, installation ou modification n'est effectuée.
 - Catalogue local avec détection de la présence des exécutables.
@@ -39,7 +41,9 @@ Dépendances d'exécution : Python 3, PyGObject (python3-gi) et GTK 4 (gir1.2-gt
 ## Limites connues
 
 - Le profil actif reste limité à la session ; aucun profil ou projet récent n'est persisté.
-- La vérification des environnements est en lecture seule. La création de `.venv` et l'installation des dépendances ne sont pas encore automatisées ; les recommandations sont affichées sans exécution. Toute future action de préparation devra demander une confirmation explicite.
+- Les opérations de préparation modifient le projet ou téléchargent des paquets uniquement après confirmation. Les dépendances Python sont limitées aux distributions binaires ; cela peut faire échouer certains paquets sans roue précompilée. Les scripts lifecycle npm sont désactivés, mais l'installation Node.js contacte le registre et ajoute `node_modules`.
+- L'annulation envoie un signal de terminaison au processus ; elle ne garantit pas l'annulation atomique et ne restaure pas automatiquement l'état antérieur. Examiner le journal et le dossier du projet après une interruption.
+- Les journaux peuvent contenir des chemins et sorties d'outils ; ils sont stockés localement avec des permissions restrictives et ne sont pas transmis.
 - Pas encore de gestion des projets récents, de recherche, ni de terminal intégré.
 - L'analyse de projet ne lit que les noms des entrées immédiates. La vérification d'environnement lit aussi les versions des exécutables locaux, mais ne lit pas le contenu des manifestes, ne parcourt pas les sous-dossiers et ne valide pas la compatibilité des dépendances.
 - Les commandes CLI spécialisées (Python, Node.js, Git, SSH, Nmap) ne sont pas encore orchestrées par l'interface.
