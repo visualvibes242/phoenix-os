@@ -220,7 +220,10 @@ class PhoenixControlCenter(Gtk.Application):
                 available = []
                 for item in output["modes"]:
                     rates = [
-                        f"{rate['hz']:g} Hz" for rate in item["refresh_rates"]
+                        f"{rate['hz']:g} Hz"
+                        + ("*" if rate["current"] else "")
+                        + ("+" if rate["preferred"] else "")
+                        for rate in item["refresh_rates"]
                     ]
                     rate_text = f" ({', '.join(rates)})" if rates else ""
                     available.append(f"{item['resolution']}{rate_text}")
