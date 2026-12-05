@@ -23,6 +23,6 @@ jobs:
         with:
           python-version: "3.12"
       - name: Compile Python sources
-        run: python -m py_compile applications/phoenix-code-mode/core.py applications/phoenix-code-mode/history.py applications/phoenix-code-mode/main.py tests/test_code_mode_core.py tests/test_code_mode_history.py
+        run: python -m py_compile applications/phoenix-code-mode/core.py applications/phoenix-code-mode/history.py applications/phoenix-code-mode/custom_profiles.py applications/phoenix-code-mode/main.py tests/test_code_mode_core.py tests/test_code_mode_history.py tests/test_code_mode_custom_profiles.py
       - name: Run unit tests
         run: python -m unittest discover -s tests -p "test_code_mode_*.py" -v
