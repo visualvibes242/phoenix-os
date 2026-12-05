@@ -554,8 +554,9 @@ class GamingModeCoreTests(unittest.TestCase):
             "power_profiles": {"available": False},
         }
         plan = core.build_performance_plan("balanced", capabilities)
-        self.assertEqual(plan["actions"][0]["cpus"], ["cpu0"])
-        self.assertEqual(plan["actions"][0]["target"], "schedutil")
+        self.assertEqual(plan["actions"], [])
+        self.assertTrue(any("application globale refusée" in item
+                            for item in plan["warnings"]))
 
     def test_performance_plan_never_claims_to_apply(self):
         plan = core.build_performance_plan("economy", {
