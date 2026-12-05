@@ -29,6 +29,13 @@ class CustomWorkspaceStoreTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 store.save_profile(invalid, valid)
 
+    def test_cannot_override_builtin_profile_ids(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = CustomWorkspaceStore(Path(directory) / "profiles.json")
+            profile = WorkspaceSpec("python", "Autre Python", "Description", ("python",))
+            with self.assertRaises(ValueError):
+                store.save_profile(profile, {item.tool_id for item in DEFAULT_TOOLS})
+
     def test_rejects_unknown_tools(self):
         with tempfile.TemporaryDirectory() as directory:
             store = CustomWorkspaceStore(Path(directory) / "profiles.json")
