@@ -39,6 +39,7 @@ class PhoenixControlCenter(Gtk.Application):
         self.application_rows = {}
         self._audio_update_source = None
         self._building_audio_ui = False
+        self.display_widgets = {}
 
     def do_activate(self):
         window = Gtk.ApplicationWindow(application=self)
@@ -165,10 +166,17 @@ class PhoenixControlCenter(Gtk.Application):
         page.append(audio_card)
         self._build_audio_controls(audio_card)
 
-        page.append(self._card(
-            "display", "Display & performance",
-            "Brightness, Game Mode and power profile.",
-            "Hardware and power adapters not implemented",
+        display_card = self._card(
+            "display", "Display",
+            "Connected screens, available modes and detected backlight devices.",
+            "Reading X11 display configuration…",
+        )
+        page.append(display_card)
+        self._build_display_controls(display_card)
+        page.append(Gtk.Label(
+            label="Display settings are read-only in this prototype. Resolution and orientation changes will stay disabled until Phoenix has a tested automatic rollback.",
+            wrap=True,
+            xalign=0,
         ))
         note = Gtk.Label(
             label="Wi-Fi and Bluetooth changes require confirmation. "
@@ -180,6 +188,68 @@ class PhoenixControlCenter(Gtk.Application):
         note.add_css_class("status")
         page.append(note)
         return scroll
+
+
+    def _build_display_controls(self, card):
+        refresh = Gtk.Button(label="Refresh displays")
+        refresh.set_halign(Gtk.Align.START)
+        refresh.connect("clicked", lambda _button: self._refresh_display_status())
+        card.append(refresh)
+        self.display_widgets["outputs"] = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL, spacing=8
+        )
+        self.display_widgets["backlights"] = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL, spacing=6
+        )
+        card.append(self.display_widgets["outputs"])
+        card.append(self.display_widgets["backlights"])
+
+    def _refresh_display_status(self):
+        display = backend.read_display_status()
+        if not display.get("ok"):
+            self.status_labels["display"].set_text(
+                f"Unavailable: {display.get('error', 'unknown error')}"
+            )
+            return
+        outputs = display.get("outputs", [])
+        if outputs:
+            summaries = []
+            for output in outputs:
+                mode = output["current_mode"] or "No active mode"
+                primary = " · Primary" if output["primary"] else ""
+                summaries.append(f"{output['name']} · {mode} · {output['geometry']}{primary}")
+            self.status_labels["display"].set_text(
+                f"{len(outputs)} connected display(s) · X11 RandR"
+            )
+        else:
+            summaries = ["No connected display reported by XRandR."]
+            self.status_labels["display"].set_text("No connected display detected")
+
+        outputs_box = self.display_widgets["outputs"]
+        while child := outputs_box.get_first_child():
+            outputs_box.remove(child)
+        for summary in summaries:
+            label = Gtk.Label(label=summary, xalign=0, wrap=True)
+            outputs_box.append(label)
+
+        backlights_box = self.display_widgets["backlights"]
+        while child := backlights_box.get_first_child():
+            backlights_box.remove(child)
+        backlights = display.get("backlights", [])
+        if backlights:
+            for device in backlights:
+                backlights_box.append(Gtk.Label(
+                    label=f"Backlight {device['name']} · {device['percent']}% "
+                          f"({device['current']}/{device['maximum']})",
+                    xalign=0,
+                    wrap=True,
+                ))
+        else:
+            backlights_box.append(Gtk.Label(
+                label="No readable backlight device detected.",
+                xalign=0,
+                wrap=True,
+            ))
 
     def _build_audio_controls(self, card):
         self._building_audio_ui = True
@@ -296,6 +366,7 @@ class PhoenixControlCenter(Gtk.Application):
                          f"{len(data['sources'])} input(s)",
         ))
         self._refresh_audio_widgets(audio)
+        self._refresh_display_status()
 
     def _replace_dropdown_items(self, model, items, selected_name):
         self._building_audio_ui = True
