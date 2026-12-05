@@ -104,7 +104,7 @@ class GamingModeGpuTests(unittest.TestCase):
     def test_graphics_probe_preserves_stdout_and_stderr_line_boundaries(self):
         completed = SimpleNamespace(returncode=0, stdout="OpenGL vendor string: Intel",
                                      stderr="OpenGL renderer string: Intel UHD")
-        with patch.object(core.shutil, "which", return_value="/usr/bin/glxinfo"), \\
+        with patch.object(core.shutil, "which", return_value="/usr/bin/glxinfo"), \
              patch.object(core.subprocess, "run", return_value=completed) as run:
             result = core._run_graphics_probe("glxinfo", ["-B"])
         self.assertEqual(result["output"],
