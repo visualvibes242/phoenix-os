@@ -51,6 +51,35 @@ class GamingModeGpuTests(unittest.TestCase):
         (engine / "busy").write_text("unknown\n", encoding="ascii")
         self.assertEqual(core.read_gpu_status(str(self.root))["devices"][0]["engines"], {})
 
+
+    def test_detect_graphics_renderers_flags_llvmpipe_and_lavapipe(self):
+        original = core._run_graphics_probe
+        def fake_probe(command, args):
+            if command == "glxinfo":
+                return {"available": True, "reason": "ok", "output":
+                        "OpenGL vendor string: Mesa\nOpenGL renderer string: llvmpipe (LLVM 19)\nOpenGL version string: 4.5"}
+            return {"available": True, "reason": "ok", "output":
+                    "deviceName = llvmpipe (LLVM 19)\ndriverName = llvmpipe"}
+        core._run_graphics_probe = fake_probe
+        try:
+            result = core.detect_graphics_renderers()
+        finally:
+            core._run_graphics_probe = original
+        self.assertTrue(result["opengl"]["software_renderer"])
+        self.assertTrue(result["vulkan"]["software_renderer"])
+        self.assertEqual(result["opengl"]["renderer"], "llvmpipe (LLVM 19)")
+
+    def test_detect_graphics_renderers_does_not_assume_missing_tools_are_software(self):
+        original = core._run_graphics_probe
+        core._run_graphics_probe = lambda command, args: {
+            "available": False, "reason": "outil absent", "output": ""}
+        try:
+            result = core.detect_graphics_renderers()
+        finally:
+            core._run_graphics_probe = original
+        self.assertIsNone(result["opengl"]["software_renderer"])
+        self.assertIsNone(result["vulkan"]["software_renderer"])
+
     def test_format_mib(self):
         self.assertEqual(core.format_mib(1048576), 1)
         self.assertIsNone(core.format_mib(-1))
