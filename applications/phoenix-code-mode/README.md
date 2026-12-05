@@ -9,7 +9,9 @@ Phoenix Code Mode est le point d'entrée modulaire des outils de programmation e
 - Interface GTK4 avec navigation Vue d'ensemble / Projets / Outils.
 - Six profils déclaratifs : développement général, Python, Web/Node.js, réseaux-télécommunications, laboratoire GNS3 et création 3D.
 - Chaque profil affiche uniquement ses outils requis, leur disponibilité locale et les actions d'ouverture compatibles ; choisir un profil ne lance aucun programme.
-- Sélection d'un dossier de projet.
+- Sélection d'un dossier de projet et analyse locale à la demande.
+- Détection superficielle des marqueurs Python, Web/Node.js, Git, conteneurs, GNS3 et Blender à la racine du projet.
+- Suggestions d'outils associées avec vérification de leur présence ; aucune commande, installation ou modification n'est effectuée.
 - Catalogue local avec détection de la présence des exécutables.
 - Lancement explicite de VS Code, terminal, Wireshark, GNS3, Cisco Packet Tracer et Blender lorsqu'ils sont détectés.
 - Python, Node.js, Git, SSH et Nmap apparaissent comme outils en ligne de commande ; leur orchestration spécialisée viendra plus tard.
@@ -37,6 +39,7 @@ Dépendances d'exécution : Python 3, PyGObject (python3-gi) et GTK 4 (gir1.2-gt
 - Le profil actif reste limité à la session ; aucun profil ou projet récent n'est persisté.
 - Les profils ne créent pas d'environnement virtuel, n'installent pas de dépendances et ne démarrent pas de services ; ces fonctions nécessiteront des étapes séparées et confirmées.
 - Pas encore de gestion des projets récents, de recherche, ni de terminal intégré.
+- L'analyse ne lit que les noms des entrées immédiates du dossier : elle ne lit pas les manifestes, ne parcourt pas les sous-dossiers et ne vérifie pas les dépendances.
 - Les commandes CLI spécialisées (Python, Node.js, Git, SSH, Nmap) ne sont pas encore orchestrées par l'interface.
 - La détection par nom d'exécutable ne certifie pas la compatibilité complète d'un outil.
 - GNS3 et Packet Tracer nécessitent des prérequis distincts ; leur présence dans PATH ne valide pas leur fonctionnement.
