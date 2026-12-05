@@ -1164,10 +1164,6 @@ class PhoenixCodeMode(Gtk.Application):
     def _launch_by_id(self, _button, tool_id):
         try:
             spec = self.catalog.get(tool_id)
-            if tool_id == "terminal" and self.project_path is None:
-                self._set_status("Choisissez d'abord un dossier de projet.")
-                self._show_page("projects")
-                return
             extra_arguments = ()
             working_directory = None
             if self.active_workspace_id is not None:
@@ -1176,6 +1172,10 @@ class PhoenixCodeMode(Gtk.Application):
                 )
                 extra_arguments = preferences["arguments"]
                 working_directory = preferences["working_directory"] or None
+            if tool_id == "terminal" and self.project_path is None and working_directory is None:
+                self._set_status("Choisissez un dossier de projet ou définissez un dossier de travail dans les paramètres.")
+                self._show_page("projects")
+                return
             process = launch_tool(
                 spec,
                 project_directory=self.project_path,
