@@ -1,0 +1,122 @@
+/* Phoenix OS GTK 3 theme — restrained Windows 11 / SteamOS-inspired surfaces. */
+@define-color phoenix_bg #15191F;
+@define-color phoenix_surface #202630;
+@define-color phoenix_elevated #303B49;
+@define-color phoenix_text #E8EDF3;
+@define-color phoenix_muted #AAB4C0;
+@define-color phoenix_accent #F08A36;
+@define-color phoenix_success #75B99A;
+@define-color phoenix_warning #D8B66A;
+@define-color phoenix_border #3A4552;
+
+* {
+  -GtkWidget-focus-line-width: 1;
+  -GtkWidget-focus-padding: 2;
+  outline-color: alpha(@phoenix_accent, 0.65);
+  -gtk-secondary-caret-color: @phoenix_accent;
+}
+
+window, .background {
+  background-color: @phoenix_bg;
+  color: @phoenix_text;
+}
+
+.view, textview, textview text, treeview.view, iconview {
+  background-color: @phoenix_surface;
+  color: @phoenix_text;
+}
+
+headerbar, .titlebar, .toolbar {
+  background-color: @phoenix_surface;
+  color: @phoenix_text;
+  border-color: @phoenix_border;
+  box-shadow: none;
+}
+
+button, .button {
+  color: @phoenix_text;
+  background-image: none;
+  background-color: @phoenix_elevated;
+  border: 1px solid @phoenix_border;
+  border-radius: 7px;
+  box-shadow: none;
+  padding: 6px 10px;
+}
+
+button:hover, .button:hover {
+  background-color: #394656;
+}
+
+button:active, button:checked, .button:checked {
+  background-color: #414E5D;
+  border-color: @phoenix_accent;
+}
+
+button:disabled {
+  color: alpha(@phoenix_text, 0.45);
+  background-color: @phoenix_surface;
+}
+
+button.suggested-action, .suggested-action {
+  color: #171B20;
+  background-image: none;
+  background-color: @phoenix_accent;
+  border-color: @phoenix_accent;
+  font-weight: 600;
+}
+
+entry, spinbutton, combobox, .linked entry {
+  color: @phoenix_text;
+  background-color: #191F27;
+  border: 1px solid @phoenix_border;
+  border-radius: 6px;
+  caret-color: @phoenix_accent;
+  padding: 6px 8px;
+}
+
+entry:focus, spinbutton:focus, combobox:focus {
+  border-color: @phoenix_accent;
+}
+
+menu, .menu, .context-menu, popover, .popover {
+  color: @phoenix_text;
+  background-color: @phoenix_surface;
+  border: 1px solid @phoenix_border;
+  box-shadow: 0 4px 14px alpha(#000000, 0.22);
+}
+
+menuitem:hover, modelbutton:hover {
+  color: @phoenix_text;
+  background-color: @phoenix_elevated;
+}
+
+selection, *:selected {
+  color: @phoenix_text;
+  background-color: alpha(@phoenix_accent, 0.32);
+}
+
+check, radio {
+  color: @phoenix_text;
+  background-color: @phoenix_surface;
+  border-color: @phoenix_muted;
+}
+
+check:checked, radio:checked, progressbar progress, scale highlight {
+  color: #171B20;
+  background-color: @phoenix_accent;
+  border-color: @phoenix_accent;
+}
+
+scrollbar slider {
+  background-color: alpha(@phoenix_muted, 0.38);
+  border-radius: 8px;
+  min-width: 8px;
+  min-height: 8px;
+}
+
+tooltip {
+  color: @phoenix_text;
+  background-color: @phoenix_elevated;
+  border: 1px solid @phoenix_border;
+  border-radius: 6px;
+}
