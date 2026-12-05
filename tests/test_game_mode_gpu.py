@@ -80,6 +80,24 @@ class GamingModeGpuTests(unittest.TestCase):
         self.assertIsNone(result["opengl"]["software_renderer"])
         self.assertIsNone(result["vulkan"]["software_renderer"])
 
+
+    def test_detect_graphics_renderers_recognizes_hardware_renderer(self):
+        original = core._run_graphics_probe
+        def fake_probe(command, args):
+            if command == "glxinfo":
+                return {"available": True, "reason": "ok", "output":
+                        "OpenGL vendor string: Intel\\nOpenGL renderer string: Mesa Intel UHD Graphics\\nOpenGL version string: 4.6"}
+            return {"available": True, "reason": "ok", "output":
+                    "deviceName = Intel UHD Graphics\\ndriverName = Intel"}
+        core._run_graphics_probe = fake_probe
+        try:
+            result = core.detect_graphics_renderers()
+        finally:
+            core._run_graphics_probe = original
+        self.assertFalse(result["opengl"]["software_renderer"])
+        self.assertFalse(result["vulkan"]["software_renderer"])
+        self.assertIn("Intel UHD", result["opengl"]["renderer"])
+
     def test_format_mib(self):
         self.assertEqual(core.format_mib(1048576), 1)
         self.assertIsNone(core.format_mib(-1))
