@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfce4-keyboard-shortcuts" version="1.0">
+  <property name="commands" type="empty">
+    <property name="custom" type="empty">
+      <!-- Phoenix Gaming Mode: opens the installed GTK application. -->
+      <property name="&lt;Super&gt;g" type="string" value="python3 /usr/share/phoenix-game-mode/main.py"/>
+    </property>
+  </property>
+</channel>
