@@ -38,7 +38,7 @@ The display subsystem's staged design and safety boundaries are documented in [P
 - Wi-Fi network scanning, connection selection and saved-network management.
 - Choosing among multiple Bluetooth adapters or managing pairings/devices.
 - Audio profiles, per-channel balance, equalizer, effects, audio routing and advanced PipeWire graph editing.
-- Display resolution, refresh rate and orientation can be applied through a 15-second confirmation transaction. An independent helper restores the prior mode/position/orientation if the user does not confirm. This is an early prototype and must pass the full rollback test matrix before normal use.
+- Display resolution, refresh rate and orientation can be applied through a 15-second confirmation transaction. An independent helper signals readiness before the change and restores the prior mode/refresh rate/position/orientation if the user does not confirm. This is an early prototype and must pass the full rollback test matrix before normal use.
 - Writing backlight brightness. The current prototype only reads backlight values; authorization and hardware behavior need a separate design.
 - Screen Cropper and display-layout profiles.
 - Game Mode and power-profile integration.
