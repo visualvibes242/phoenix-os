@@ -34,6 +34,17 @@ class GamingModeTaskbarIntegrationTests(unittest.TestCase):
         self.assertIn('["python3", "/usr/share/phoenix-game-mode/main.py"]', source)
         self.assertIn("self._refresh_gaming_mode_status()", source)
 
+    def test_gaming_mode_uses_native_headerbar_scroll_and_compact_metrics(self):
+        source = (ROOT / "applications/phoenix-game-mode/main.py").read_text(encoding="utf-8")
+        self.assertIn('header = Gtk.HeaderBar()', source)
+        self.assertIn('header.set_title_widget(header_title)', source)
+        self.assertIn('scroll = Gtk.ScrolledWindow()', source)
+        self.assertIn('scroll.set_child(root)', source)
+        self.assertIn('metric-card', source)
+        self.assertIn('#15191F', source)
+        self.assertIn('#202630', source)
+        self.assertIn('#F08A36', source)
+
     def test_live_image_uses_same_control_center_source(self):
         self.assertEqual(
             CONTROL_CENTER.read_text(encoding="utf-8"),
