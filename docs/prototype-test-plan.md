@@ -88,15 +88,25 @@
 - [ ] L'absence de serveur audio, de pactl ou de périphérique n'empêche pas le Control Center de démarrer.
 - [ ] Les commandes audio n'utilisent ni sudo, ni shell, ni service privilégié.
 
-## G. Phoenix Display Manager — inventaire en lecture seule
+## G. Phoenix Display Manager — inventaire et transactions
 
 - [ ] Connected outputs and primary output are listed correctly.
 - [ ] Current resolution and position are displayed when active.
 - [ ] Available resolutions and refresh rates are listed for each output.
 - [ ] The application remains usable when xrandr is unavailable or the session is not X11.
 - [ ] Backlight inventory works when `/sys/class/backlight` is absent or empty.
-- [ ] No display settings are modified by the prototype.
-- [ ] Resolution/orientation changes use the timed rollback prototype; do not rely on them until the full transaction matrix above passes.
+- [ ] Refreshing the inventory does not modify any display setting.
+- [ ] A valid resolution change starts the independent rollback helper and waits for its ready signal before applying the new mode.
+- [ ] A valid orientation change starts the independent rollback helper and waits for its ready signal before applying the new orientation.
+- [ ] A helper that exits or fails before readiness prevents the display change from being applied.
+- [ ] The 15-second timeout restores the previous resolution, refresh rate, position and orientation.
+- [ ] Choosing Revert now requests restoration of the previous layout.
+- [ ] Choosing Keep this display cancels rollback only before the deadline.
+- [ ] Closing or terminating Phoenix Control Center does not stop the rollback helper.
+- [ ] A rejected mode or failed xrandr command requests rollback.
+- [ ] A disconnected output or unavailable original mode is handled without applying a change.
+- [ ] A second display remains unchanged when one output is adjusted.
+- [ ] A rollback failure is not reported as a successful restoration.
 - [ ] Screen Cropper is not considered validated by VM tests; test its behavior on the physical target only after a safe design is approved.
 
 ## H. Contrôles rapides — fonctions futures
