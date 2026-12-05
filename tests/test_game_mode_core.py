@@ -623,7 +623,7 @@ class GamingModeCoreTests(unittest.TestCase):
             session = core.CpuGovernorSession(
                 Path(directory) / "state.json", root,
                 access=lambda _path, _mode: False, which=lambda _name: None)
-            with self.assertRaises(PermissionError):
+            with self.assertRaises(RuntimeError):
                 session.apply("performance")
             self.assertEqual(governor.read_text(encoding="ascii"), "powersave")
             self.assertFalse(session.has_pending_session())
