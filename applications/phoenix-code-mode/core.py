@@ -421,13 +421,22 @@ def build_launch_command(
     spec: ToolSpec,
     resolved_executable: str,
     project_directory: str | Path | None = None,
+    extra_arguments: Sequence[str] = (),
+    working_directory: str | Path | None = None,
 ) -> tuple[list[str], Path | None]:
     """Build argv and cwd separately. No shell parsing or interpolation is used."""
     if not resolved_executable or "\x00" in resolved_executable:
         raise ValueError("Invalid resolved executable")
     project = validate_project_directory(project_directory) if project_directory is not None else None
-    argv = [resolved_executable]
+    if not isinstance(extra_arguments, (list, tuple)) or len(extra_arguments) > 10:
+        raise ValueError("Invalid launch arguments")
+    if any(not isinstance(arg, str) or not arg or len(arg) > 160 or "\\x00" in arg for arg in extra_arguments):
+        raise ValueError("Invalid launch argument")
+    argv = [resolved_executable, *extra_arguments]
     cwd = project if spec.uses_project_as_cwd else None
+    if working_directory is not None and str(working_directory).strip():
+        custom_cwd = validate_project_directory(working_directory)
+        cwd = custom_cwd
     if project is not None and spec.accepts_project_path:
         argv.append(str(project))
     return argv, cwd
@@ -437,10 +446,14 @@ def launch_tool(
     spec: ToolSpec,
     project_directory: str | Path | None = None,
     popen: Callable[..., object] = subprocess.Popen,
+    extra_arguments: Sequence[str] = (),
+    working_directory: str | Path | None = None,
 ) -> object:
     """Launch one detected tool without a shell; the caller owns the returned process."""
     resolved = shutil.which(spec.executable)
     if resolved is None:
         raise FileNotFoundError(f"{spec.name} is not installed or not available in PATH")
-    argv, cwd = build_launch_command(spec, resolved, project_directory)
+    argv, cwd = build_launch_command(
+        spec, resolved, project_directory, extra_arguments, working_directory
+    )
     return popen(argv, cwd=str(cwd) if cwd is not None else None, shell=False, close_fds=True)
