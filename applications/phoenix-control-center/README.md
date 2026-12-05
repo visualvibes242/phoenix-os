@@ -18,6 +18,7 @@ The display subsystem's staged design and safety boundaries are documented in [P
 - **Per-application audio:** reads active playback streams and supports individual stream volume and mute.
 - Audio state and commands use the current user's PulseAudio-compatible `pactl` interface, normally provided by PipeWire's PulseAudio compatibility service.
 - **Display:** reads X11/RandR output and backlight inventory; offers early resolution, refresh-rate and orientation changes with a 15-second confirmation and independent rollback helper.
+- **Brightness:** lists detected backlight devices and offers an explicit Apply action from 5–100% only when the current session has write access and brightnessctl is available.
 
 ## Safety boundaries
 
@@ -40,7 +41,7 @@ The display subsystem's staged design and safety boundaries are documented in [P
 - Wi-Fi network scanning, connection selection and saved-network management.
 - Choosing among multiple Bluetooth adapters or managing pairings/devices.
 - Audio profiles, per-channel balance, equalizer, effects, audio routing and advanced PipeWire graph editing.
-- Writing backlight brightness. The current prototype only reads backlight values; authorization and hardware behavior need a separate design.
+- Brightness support is conditional: it requires a detected sysfs backlight, brightnessctl, and write permission for the logged-in user. Unsupported or read-only devices remain read-only; Phoenix does not use sudo or a privileged helper. Hardware behavior still needs runtime validation.
 - Screen Cropper and display-layout profiles.
 - Game Mode and power-profile integration.
 - Side-panel behavior, global shortcut and XFCE panel integration.
