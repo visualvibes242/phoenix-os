@@ -19,3 +19,4 @@ pavucontrol
 # Phoenix Control Center GTK4 prototype.
 python3-gi
 gir1.2-gtk-4.0
+x11-xserver-utils
