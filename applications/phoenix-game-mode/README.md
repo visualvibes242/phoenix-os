@@ -9,6 +9,7 @@ GTK4 application prototype for managing game launcher profiles on Phoenix OS.
 - Launch uses a parsed argument vector and never invokes a shell.
 - Optional `gamemoderun` and `mangohud` wrappers are detected at launch; neither is required.
 - The application tracks the launcher process it started and reports when that process exits.
+- A lightweight local monitor displays CPU utilization, RAM use and the highest available thermal-zone/hwmon reading, refreshed every two seconds. Missing temperature sensors are shown as unavailable rather than guessed.
 
 ## Keyboard shortcut
 
@@ -45,4 +46,4 @@ Run core tests:
 python3 -m unittest discover -s tests -p "test_game_mode_*.py" -v
 ```
 
-GTK runtime and actual game launch behavior must still be validated in the Debian Live VM.
+CPU/RAM parsing and temperature-sensor handling are covered by unit tests. GTK runtime, real sensor availability and actual game launch behavior must still be validated in the Debian Live VM.
