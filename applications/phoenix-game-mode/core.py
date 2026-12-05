@@ -584,3 +584,110 @@ class XfceNotificationFocus:
             return "not-restored"
         self._changed = False
         return "restored"
+
+
+def detect_performance_capabilities(sys_root="/sys", which=shutil.which,
+                                     access=os.access, runner=subprocess.run):
+    """Discover power-management interfaces without writing system settings."""
+    root = Path(sys_root)
+    cpus = []
+    for governor_path in sorted(root.glob("devices/system/cpu/cpu[0-9]*/cpufreq/scaling_governor")):
+        cpu_name = governor_path.parents[1].name
+        try:
+            current = governor_path.read_text(encoding="ascii").strip()
+        except OSError:
+            current = None
+        available_path = governor_path.with_name("scaling_available_governors")
+        try:
+            available = available_path.read_text(encoding="ascii").split()
+        except OSError:
+            available = []
+        cpus.append({
+            "cpu": cpu_name,
+            "current": current,
+            "available": available,
+            "writable": bool(access(governor_path, os.W_OK)),
+        })
+
+    powerprofilesctl = which("powerprofilesctl")
+    power_profile = {"available": powerprofilesctl is not None, "current": None}
+    if powerprofilesctl:
+        try:
+            result = runner(
+                [powerprofilesctl, "get"], capture_output=True, text=True,
+                timeout=2, check=False)
+            if result.returncode == 0:
+                value = (result.stdout or "").strip()
+                power_profile["current"] = value[:64] if value else None
+        except (OSError, subprocess.SubprocessError):
+            pass
+
+    gamemoderun = which("gamemoderun")
+    gamemoded = which("gamemoded")
+    if powerprofilesctl:
+        backend = "power-profiles-daemon"
+    elif cpus:
+        backend = "cpufreq"
+    else:
+        backend = None
+
+    return {
+        "cpufreq": cpus,
+        "power_profiles": power_profile,
+        "gamemode": {
+            "available": gamemoderun is not None,
+            "daemon_binary_available": gamemoded is not None,
+        },
+        "selected_backend": backend,
+        "advisory_only": True,
+    }
+
+
+def build_performance_plan(profile_id, capabilities):
+    """Describe possible future actions; this function never applies them."""
+    if profile_id not in PERFORMANCE_PROFILES:
+        raise ValueError("Profil de performances inconnu.")
+    capabilities = capabilities if isinstance(capabilities, dict) else {}
+    backend = capabilities.get("selected_backend")
+    actions = []
+    warnings = []
+    if backend == "power-profiles-daemon":
+        if capabilities.get("power_profiles", {}).get("available"):
+            target = {"balanced": "balanced", "performance": "performance",
+                      "economy": "power-saver"}[profile_id]
+            actions.append({
+                "backend": backend, "operation": "select-profile",
+                "target": target, "requires_confirmation": True,
+            })
+            current = capabilities.get("power_profiles", {}).get("current")
+            if current is None:
+                warnings.append("Profil énergétique actuel non vérifié.")
+        else:
+            warnings.append("Power Profiles Daemon annoncé mais non vérifiable.")
+    elif backend == "cpufreq":
+        writable = [cpu for cpu in capabilities.get("cpufreq", [])
+                    if cpu.get("writable")]
+        if writable:
+            governor = {"balanced": "schedutil", "performance": "performance",
+                        "economy": "powersave"}[profile_id]
+            supported = [cpu for cpu in writable
+                         if governor in cpu.get("available", [])]
+            if supported:
+                actions.append({
+                    "backend": backend, "operation": "select-governor",
+                    "target": governor,
+                    "cpus": [cpu["cpu"] for cpu in supported],
+                    "requires_confirmation": True,
+                })
+            else:
+                warnings.append("Aucun gouverneur adapté et accessible pour ce profil.")
+        else:
+            warnings.append("Aucun réglage cpufreq accessible en écriture.")
+    else:
+        warnings.append("Aucune interface de gestion des performances détectée.")
+    if capabilities.get("power_profiles", {}).get("available") and backend == "cpufreq":
+        warnings.append("Gestionnaire énergétique détecté : éviter tout pilotage cpufreq concurrent.")
+    return {
+        "profile": profile_id, "actions": actions, "warnings": warnings,
+        "apply_supported": False, "advisory_only": True,
+    }
