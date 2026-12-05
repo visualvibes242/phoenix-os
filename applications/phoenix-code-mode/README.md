@@ -8,7 +8,7 @@ Phoenix Code Mode est le point d'entrée modulaire des outils de programmation e
 
 - Interface GTK4 avec navigation Vue d'ensemble / Projets / Outils.
 - Historique local des 15 derniers projets, triés par dernière ouverture, avec mémorisation du profil choisi.
-- Six profils déclaratifs : développement général, Python, Web/Node.js, réseaux-télécommunications, laboratoire GNS3 et création 3D.
+- Six profils intégrés : développement général, Python, Web/Node.js, réseaux-télécommunications, laboratoire GNS3 et création 3D.\n- Création et suppression de profils personnalisés depuis l'interface, avec choix des outils du catalogue et validation des identifiants. Jusqu'à 30 profils personnalisés sont pris en charge.
 - Chaque profil affiche uniquement ses outils requis, leur disponibilité locale et les actions d'ouverture compatibles ; choisir un profil ne lance aucun programme.
 - Sélection d'un dossier de projet et analyse locale à la demande.
 - Vérification des versions Python, Node.js et npm, des manifestes, environnements virtuels et fichiers de verrouillage ; inspection des noms uniquement, sans exécuter de code du projet.
@@ -21,7 +21,7 @@ Phoenix Code Mode est le point d'entrée modulaire des outils de programmation e
 - Lancement explicite de VS Code, terminal, Wireshark, GNS3, Cisco Packet Tracer et Blender lorsqu'ils sont détectés.
 - Python, Node.js, Git, SSH et Nmap apparaissent comme outils en ligne de commande ; leur orchestration spécialisée viendra plus tard.
 - Les programmes sont lancés avec des arguments séparés, sans shell.
-- Historique des projets stocké dans `project-history.json` sous `$XDG_STATE_HOME/phoenix-code-mode` (ou `~/.local/state/...`), avec écriture atomique et permissions restrictives ; seules les chemins, noms de dossiers, dates et identifiants de profil sont conservés.
+- Historique des projets stocké dans `project-history.json` sous `$XDG_STATE_HOME/phoenix-code-mode` (ou `~/.local/state/...`), avec écriture atomique et permissions restrictives ; seules les chemins, noms de dossiers, dates et identifiants de profil sont conservés.\n- Définitions des profils personnalisés stockées dans `workspaces.json` sous `$XDG_CONFIG_HOME/phoenix-code-mode` (ou `~/.config/...`), en écriture atomique et permissions `0600`. Les profils intégrés ne sont pas modifiables ni supprimables.
 - Actions sur l'historique : reprendre un projet sans lancer d'outil, retirer une entrée sans supprimer le dossier, exclure un dossier et ses sous-dossiers, puis réautoriser un dossier.
 - Un historique corrompu ou de version inconnue est signalé et conservé sans réécriture automatique.
 - Aucun indexeur, serveur, IDE ou service Code Mode ne démarre avec la session.
@@ -44,7 +44,7 @@ Dépendances d'exécution : Python 3, PyGObject (python3-gi) et GTK 4 (gir1.2-gt
 
 ## Limites connues
 
-- Le profil sélectionné est mémorisé par projet dans l'historique local ; il ne provoque pas de lancement automatique des outils.
+- Le profil sélectionné est mémorisé par projet dans l'historique local ; il ne provoque pas de lancement automatique des outils. Les profils personnalisés ne synchronisent pas leurs définitions entre machines.
 - Les opérations de préparation modifient le projet ou téléchargent des paquets uniquement après confirmation. Les dépendances Python sont limitées aux distributions binaires ; cela peut faire échouer certains paquets sans roue précompilée. Les scripts lifecycle npm sont désactivés, mais l'installation Node.js contacte le registre et ajoute `node_modules`.
 - L'annulation envoie un signal de terminaison au processus ; elle ne garantit pas l'annulation atomique et ne restaure pas automatiquement l'état antérieur. Examiner le journal et le dossier du projet après une interruption.
 - Les journaux peuvent contenir des chemins et sorties d'outils ; ils sont stockés localement avec des permissions restrictives et ne sont pas transmis.
