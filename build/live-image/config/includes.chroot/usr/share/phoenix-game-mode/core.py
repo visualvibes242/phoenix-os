@@ -8,10 +8,10 @@ from pathlib import Path
 
 PROFILE_IDS = ("steam", "roblox", "roblox-studio", "custom")
 DEFAULT_PROFILES = [
-    {"id": "steam", "name": "Steam", "command": "steam", "description": "Lance Steam ou un jeu configuré dans Steam."},
-    {"id": "roblox", "name": "Roblox", "command": "", "description": "Configure un lanceur compatible. La compatibilité Linux doit être vérifiée séparément."},
-    {"id": "roblox-studio", "name": "Roblox Studio", "command": "", "description": "Configure un lanceur compatible. Aucune prise en charge Linux native n’est promise."},
-    {"id": "custom", "name": "Jeu personnalisé", "command": "", "description": "Ajoute la commande de ton jeu ou de son lanceur."},
+    {"id": "steam", "name": "Steam", "command": "steam", "description": "Lance Steam ou un jeu configuré dans Steam.", "process_names": []},
+    {"id": "roblox", "name": "Roblox", "command": "", "description": "Configure un lanceur compatible. La compatibilité Linux doit être vérifiée séparément.", "process_names": []},
+    {"id": "roblox-studio", "name": "Roblox Studio", "command": "", "description": "Configure un lanceur compatible. Aucune prise en charge Linux native n’est promise.", "process_names": []},
+    {"id": "custom", "name": "Jeu personnalisé", "command": "", "description": "Ajoute la commande de ton jeu ou de son lanceur.", "process_names": []},
 ]
 
 def default_config():
@@ -37,7 +37,24 @@ def validate_config(data):
             raise ValueError("Commande de lancement invalide.")
         if not isinstance(description, str) or len(description) > 300:
             raise ValueError("Description de profil invalide.")
-        by_id[profile_id] = {"id": profile_id, "name": name.strip(), "command": command, "description": description}
+        process_names = profile.get("process_names", [])
+        if not isinstance(process_names, list) or len(process_names) > 20:
+            raise ValueError("La liste des exécutables à reconnaître est invalide.")
+        normalized_names = []
+        for executable_name in process_names:
+            if (not isinstance(executable_name, str) or not executable_name.strip()
+                    or len(executable_name.strip()) > 128
+                    or "/" in executable_name or "\\\\" in executable_name
+                    or "\\x00" in executable_name
+                    or executable_name.strip() in (".", "..")):
+                raise ValueError("Un nom d’exécutable configuré est invalide.")
+            normalized = executable_name.strip().casefold()
+            if normalized not in normalized_names:
+                normalized_names.append(normalized)
+        by_id[profile_id] = {
+            "id": profile_id, "name": name.strip(), "command": command,
+            "description": description, "process_names": normalized_names,
+        }
     if set(by_id) != set(PROFILE_IDS):
         raise ValueError("Les quatre profils de base doivent être présents.")
     return {"version": 1, "profiles": [by_id[item] for item in PROFILE_IDS]}
@@ -219,6 +236,19 @@ def read_process_snapshot(proc_root="/proc"):
         try:
             process = parse_process_stat((entry / "stat").read_text(encoding="ascii"))
             if process["state"] != "Z":
+                try:
+                    process["name"] = (entry / "comm").read_text(encoding="utf-8").strip() or process["name"]
+                except OSError:
+                    pass
+                try:
+                    process["exe_name"] = Path(os.readlink(entry / "exe")).name
+                except OSError:
+                    process["exe_name"] = ""
+                try:
+                    raw_cmdline = (entry / "cmdline").read_bytes().split(b"\\x00", 1)[0]
+                    process["cmdline_name"] = Path(os.fsdecode(raw_cmdline)).name if raw_cmdline else ""
+                except OSError:
+                    process["cmdline_name"] = ""
                 snapshot[process["pid"]] = process
         except (OSError, ValueError):
             continue
@@ -252,3 +282,28 @@ def collect_process_tree(snapshot, root_pid, known_processes=None):
     ]
     details.sort(key=lambda item: item["pid"])
     return tracked, details
+
+
+
+def match_profile_processes(processes, configured_names):
+    """Return tracked processes matching configured executable basenames exactly."""
+    wanted = {
+        name.strip().casefold()
+        for name in configured_names
+        if isinstance(name, str) and name.strip()
+    }
+    if not wanted:
+        return []
+    matches = []
+    for process in processes:
+        candidates = {
+            str(process.get(key, "")).strip().casefold()
+            for key in ("name", "exe_name", "cmdline_name")
+        }
+        candidates.discard("")
+        matched = sorted(candidates & wanted)
+        if matched:
+            item = dict(process)
+            item["matched_name"] = matched[0]
+            matches.append(item)
+    return matches
