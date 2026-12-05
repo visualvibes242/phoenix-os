@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Phoenix Gaming Mode — GTK4 profile launcher prototype."""
+import os
 import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gio, GLib, Gtk
@@ -29,6 +30,7 @@ class GamingMode(Gtk.Application):
         self.tracked_processes = {}
         self.launcher_finished = False
         self.session_profile = None
+        self.process_baseline = {}
 
     def do_activate(self):
         window = Gtk.ApplicationWindow(application=self)
@@ -202,7 +204,12 @@ class GamingMode(Gtk.Application):
                 self.widgets["mangohud"].get_active())
             flags = (Gio.SubprocessFlags.STDOUT_SILENCE |
                      Gio.SubprocessFlags.STDERR_SILENCE)
+            # Capture a baseline before launch for games delegated to an existing Steam daemon.
+            baseline_snapshot = core.read_process_snapshot()
             self.process = Gio.Subprocess.new(argv, flags)
+            self.process_baseline = {
+                pid: item["starttime"] for pid, item in baseline_snapshot.items()
+            }
             self.launch_pid = int(self.process.get_identifier())
             self.tracked_processes = {}
             self.launcher_finished = False
@@ -233,10 +240,20 @@ class GamingMode(Gtk.Application):
             {"process_names": []})
         matches = core.match_profile_processes(
             details, profile.get("process_names", []))
+        delegated_matches = []
+        if self.session_profile == "steam" and profile.get("process_names"):
+            delegated_matches = core.match_new_user_processes(
+                snapshot, self.process_baseline, profile.get("process_names", []),
+                os.getuid())
         if matches:
             names = ", ".join(sorted({item["matched_name"] for item in matches}))[:160]
             self.widgets["activity"].set_text(
-                "Exécutable configuré détecté : " + names)
+                "Exécutable configuré détecté dans l’arbre Phoenix : " + names)
+        elif delegated_matches:
+            names = ", ".join(sorted({item["matched_name"] for item in delegated_matches}))[:160]
+            self.widgets["activity"].set_text(
+                "Nouveau processus correspondant détecté hors arbre : " + names +
+                " (même utilisateur, apparu après le lancement ; association non garantie).")
         elif child_count:
             names = ", ".join(item["name"] for item in details if item["pid"] != self.launch_pid)[:160]
             self.widgets["activity"].set_text(
@@ -249,6 +266,7 @@ class GamingMode(Gtk.Application):
             self.widgets["activity"].set_text("Activité : session terminée.")
             self.launch_pid = None
             self.tracked_processes = {}
+            self.process_baseline = {}
             self.session_profile = None
             return GLib.SOURCE_REMOVE
         else:
