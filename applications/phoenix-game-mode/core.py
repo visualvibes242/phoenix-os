@@ -3,6 +3,7 @@ import json
 import os
 import shlex
 import shutil
+import subprocess
 import tempfile
 from pathlib import Path
 
@@ -328,3 +329,81 @@ def match_new_user_processes(snapshot, baseline, configured_names, uid):
             continue
         candidates.append(process)
     return match_profile_processes(candidates, configured_names)
+
+
+class XfceNotificationFocus:
+    """Opt-in, reversible XFCE Do Not Disturb control for one game session."""
+
+    CHANNEL = "xfce4-notifyd"
+    PROPERTY = "/do-not-disturb"
+
+    def __init__(self, runner=subprocess.run, which=shutil.which):
+        self._runner = runner
+        self._which = which
+        self._changed = False
+        self._previous = None
+        self._property_existed = False
+
+    def _query(self):
+        command = self._which("xfconf-query")
+        if not command:
+            raise RuntimeError("xfconf-query est indisponible dans cette session XFCE.")
+        result = self._runner(
+            [command, "-c", self.CHANNEL, "-p", self.PROPERTY],
+            capture_output=True, text=True, check=False, timeout=3)
+        if result.returncode != 0:
+            return False, None
+        output = (result.stdout or "").strip().casefold()
+        if output.endswith('"true"') or output == "true":
+            return True, True
+        if output.endswith('"false"') or output == "false":
+            return True, False
+        raise RuntimeError("État Ne pas déranger XFCE illisible.")
+
+    def _set(self, enabled):
+        command = self._which("xfconf-query")
+        if not command:
+            raise RuntimeError("xfconf-query est indisponible dans cette session XFCE.")
+        args = [command, "-c", self.CHANNEL, "-p", self.PROPERTY]
+        if enabled is None:
+            args.append("-r")
+        else:
+            if not self._property_existed and enabled:
+                args.append("--create")
+                args.extend(["-t", "bool"])
+            args.extend(["-s", "true" if enabled else "false"])
+        result = self._runner(
+            args, capture_output=True, text=True, check=False, timeout=3)
+        if result.returncode != 0:
+            message = (result.stderr or result.stdout or "erreur xfconf").strip()
+            raise RuntimeError("Impossible de modifier Ne pas déranger : " + message)
+
+    def enable(self):
+        """Enable DND only if it was off; leave pre-existing user DND untouched."""
+        existed, previous = self._query()
+        self._property_existed = existed
+        self._previous = previous
+        if existed and previous:
+            self._changed = False
+            return "already-enabled"
+        self._set(True)
+        self._changed = True
+        return "enabled"
+
+    def restore(self):
+        """Restore our change, unless the user has since switched DND off."""
+        if not self._changed:
+            return "unchanged"
+        try:
+            existed, current = self._query()
+        except (OSError, RuntimeError, subprocess.TimeoutExpired):
+            return "not-restored"
+        if not existed or current is not True:
+            self._changed = False
+            return "user-changed"
+        try:
+            self._set(self._previous if self._property_existed else None)
+        except (OSError, RuntimeError, subprocess.TimeoutExpired):
+            return "not-restored"
+        self._changed = False
+        return "restored"
