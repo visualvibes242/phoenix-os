@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import tempfile
 
-from core import WorkspaceSpec
+from core import WorkspaceSpec, DEFAULT_WORKSPACES
 
 
 class CustomWorkspaceStore:
@@ -64,6 +64,9 @@ class CustomWorkspaceStore:
 
     def save_profile(self, profile: WorkspaceSpec, valid_tool_ids: set[str]) -> None:
         profiles = self._load()
+        reserved_ids = {item.workspace_id for item in DEFAULT_WORKSPACES}
+        if profile.workspace_id in reserved_ids:
+            raise ValueError("Cet identifiant est réservé à un profil intégré")
         if not self.ID_PATTERN.fullmatch(profile.workspace_id):
             raise ValueError("Identifiant invalide : utiliser des lettres minuscules, chiffres et tirets")
         if len(profile.name) > 60 or len(profile.description) > 240:
