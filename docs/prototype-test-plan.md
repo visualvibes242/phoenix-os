@@ -95,6 +95,12 @@
 - [ ] Available resolutions and refresh rates are listed for each output.
 - [ ] The application remains usable when xrandr is unavailable or the session is not X11.
 - [ ] Backlight inventory works when `/sys/class/backlight` is absent or empty.
+- [ ] Each detected backlight reports current/max values and whether the logged-in user has write access.
+- [ ] Brightness controls are disabled when `brightnessctl` is missing or the device is not writable.
+- [ ] Brightness changes require an explicit Apply action and stay within 5–100%.
+- [ ] Brightness is changed only through `brightnessctl` as the logged-in user, without sudo, shell or a privileged helper.
+- [ ] A permission denial or disappearing device is shown as an error and does not crash the Control Center.
+- [ ] The displayed percentage is re-read from sysfs after applying a brightness change.
 - [ ] Refreshing the inventory does not modify any display setting.
 - [ ] A valid resolution change starts the independent rollback helper and waits for its ready signal before applying the new mode.
 - [ ] A valid orientation change starts the independent rollback helper and waits for its ready signal before applying the new orientation.
@@ -114,7 +120,7 @@
 - [ ] Wi-Fi : scan, sélection et connexion aux réseaux enregistrés.
 - [ ] Bluetooth : sélection parmi plusieurs adaptateurs, appairage et gestion des appareils.
 - [ ] Audio : profils, balance, effets et routage avancé.
-- [ ] Luminosité : contrôle seulement si interface matérielle disponible.
+- [ ] Luminosité : contrôle seulement si interface matérielle disponible et autorisée par les permissions de la session.
 - [ ] Game Mode : état et profil synchronisés avec le service Phoenix.
 - [ ] Profils d'alimentation : uniquement ceux pris en charge.
 - [ ] Navigation clavier, focus visible et annonces accessibles.
