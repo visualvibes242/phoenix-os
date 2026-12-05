@@ -249,6 +249,12 @@ def read_process_snapshot(proc_root="/proc"):
                     process["cmdline_name"] = Path(os.fsdecode(raw_cmdline)).name if raw_cmdline else ""
                 except OSError:
                     process["cmdline_name"] = ""
+                try:
+                    status_text = (entry / "status").read_text(encoding="ascii")
+                    uid_line = next((line for line in status_text.splitlines() if line.startswith("Uid:")), "")
+                    process["uid"] = int(uid_line.split()[1]) if uid_line else None
+                except (OSError, ValueError, IndexError):
+                    process["uid"] = None
                 snapshot[process["pid"]] = process
         except (OSError, ValueError):
             continue
@@ -307,3 +313,18 @@ def match_profile_processes(processes, configured_names):
             item["matched_name"] = matched[0]
             matches.append(item)
     return matches
+
+def match_new_user_processes(snapshot, baseline, configured_names, uid):
+    """Find exact-name processes absent from baseline and owned by the current user.
+
+    This temporal candidate detector does not prove parentage or causation.
+    """
+    baseline = baseline or {}
+    candidates = []
+    for pid, process in snapshot.items():
+        if process.get("uid") != uid:
+            continue
+        if baseline.get(pid) == process.get("starttime"):
+            continue
+        candidates.append(process)
+    return match_profile_processes(candidates, configured_names)
