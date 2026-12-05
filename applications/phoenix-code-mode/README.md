@@ -7,6 +7,7 @@ Phoenix Code Mode est le point d'entrée modulaire des outils de programmation e
 ## Prototype actuel
 
 - Interface GTK4 avec navigation Vue d'ensemble / Projets / Outils.
+- Historique local des 15 derniers projets, triés par dernière ouverture, avec mémorisation du profil choisi.
 - Six profils déclaratifs : développement général, Python, Web/Node.js, réseaux-télécommunications, laboratoire GNS3 et création 3D.
 - Chaque profil affiche uniquement ses outils requis, leur disponibilité locale et les actions d'ouverture compatibles ; choisir un profil ne lance aucun programme.
 - Sélection d'un dossier de projet et analyse locale à la demande.
@@ -20,6 +21,9 @@ Phoenix Code Mode est le point d'entrée modulaire des outils de programmation e
 - Lancement explicite de VS Code, terminal, Wireshark, GNS3, Cisco Packet Tracer et Blender lorsqu'ils sont détectés.
 - Python, Node.js, Git, SSH et Nmap apparaissent comme outils en ligne de commande ; leur orchestration spécialisée viendra plus tard.
 - Les programmes sont lancés avec des arguments séparés, sans shell.
+- Historique des projets stocké dans `project-history.json` sous `$XDG_STATE_HOME/phoenix-code-mode` (ou `~/.local/state/...`), avec écriture atomique et permissions restrictives ; seules les chemins, noms de dossiers, dates et identifiants de profil sont conservés.
+- Actions sur l'historique : reprendre un projet sans lancer d'outil, retirer une entrée sans supprimer le dossier, exclure un dossier et ses sous-dossiers, puis réautoriser un dossier.
+- Un historique corrompu ou de version inconnue est signalé et conservé sans réécriture automatique.
 - Aucun indexeur, serveur, IDE ou service Code Mode ne démarre avec la session.
 
 ## Outils envisagés
@@ -40,11 +44,11 @@ Dépendances d'exécution : Python 3, PyGObject (python3-gi) et GTK 4 (gir1.2-gt
 
 ## Limites connues
 
-- Le profil actif reste limité à la session ; aucun profil ou projet récent n'est persisté.
+- Le profil sélectionné est mémorisé par projet dans l'historique local ; il ne provoque pas de lancement automatique des outils.
 - Les opérations de préparation modifient le projet ou téléchargent des paquets uniquement après confirmation. Les dépendances Python sont limitées aux distributions binaires ; cela peut faire échouer certains paquets sans roue précompilée. Les scripts lifecycle npm sont désactivés, mais l'installation Node.js contacte le registre et ajoute `node_modules`.
 - L'annulation envoie un signal de terminaison au processus ; elle ne garantit pas l'annulation atomique et ne restaure pas automatiquement l'état antérieur. Examiner le journal et le dossier du projet après une interruption.
 - Les journaux peuvent contenir des chemins et sorties d'outils ; ils sont stockés localement avec des permissions restrictives et ne sont pas transmis.
-- Pas encore de gestion des projets récents, de recherche, ni de terminal intégré.
+- Pas encore de recherche dans les projets ni de terminal intégré.
 - L'analyse de projet ne lit que les noms des entrées immédiates. La vérification d'environnement lit aussi les versions des exécutables locaux, mais ne lit pas le contenu des manifestes, ne parcourt pas les sous-dossiers et ne valide pas la compatibilité des dépendances.
 - Les commandes CLI spécialisées (Python, Node.js, Git, SSH, Nmap) ne sont pas encore orchestrées par l'interface.
 - La détection par nom d'exécutable ne certifie pas la compatibilité complète d'un outil.
