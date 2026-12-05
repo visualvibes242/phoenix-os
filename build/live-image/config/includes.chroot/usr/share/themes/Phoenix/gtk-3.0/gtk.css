@@ -120,3 +120,55 @@ tooltip {
   border: 1px solid @phoenix_border;
   border-radius: 6px;
 }
+
+/* XFCE panel: compact, quiet taskbar surfaces. */
+#XfcePanelWindow, .xfce4-panel {
+  background-color: @phoenix_surface;
+  color: @phoenix_text;
+  border: 1px solid @phoenix_border;
+  box-shadow: none;
+}
+
+#XfcePanelWindow button,
+.xfce4-panel button {
+  color: @phoenix_text;
+  background-image: none;
+  background-color: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  box-shadow: none;
+  padding: 4px 8px;
+}
+
+#XfcePanelWindow button:hover,
+.xfce4-panel button:hover {
+  background-color: @phoenix_elevated;
+}
+
+#XfcePanelWindow button:checked,
+.xfce4-panel button:checked,
+#XfcePanelWindow button:active,
+.xfce4-panel button:active {
+  background-color: #394656;
+  border-color: @phoenix_border;
+}
+
+/* Whisker menu: functional hierarchy, no ornamental cards. */
+#whiskermenu-window,
+#whiskermenu-window .view,
+#whiskermenu-window treeview {
+  color: @phoenix_text;
+  background-color: @phoenix_surface;
+}
+
+#whiskermenu-window entry {
+  background-color: #191F27;
+  border: 1px solid @phoenix_border;
+  border-radius: 6px;
+}
+
+#whiskermenu-window row:selected,
+#whiskermenu-window treeview:selected {
+  color: @phoenix_text;
+  background-color: alpha(@phoenix_accent, 0.28);
+}
