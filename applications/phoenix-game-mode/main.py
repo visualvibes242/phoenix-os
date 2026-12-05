@@ -221,10 +221,9 @@ class GamingMode(Gtk.Application):
         if other is not None and other.get_active():
             other.set_active(False)
 
-    def _update_fullscreen_focus(self):
+    def _update_fullscreen_focus(self, snapshot):
         if not self.fullscreen_focus_requested:
             return
-        snapshot = core.read_process_snapshot()
         profile = next(
             (item for item in self.config["profiles"] if item["id"] == self.session_profile),
             {"process_names": []})
@@ -325,7 +324,7 @@ class GamingMode(Gtk.Application):
         }
         if delegated_matches:
             self.steam_game_seen = True
-        self._update_fullscreen_focus()
+        self._update_fullscreen_focus(snapshot)
         if matches:
             names = ", ".join(sorted({item["matched_name"] for item in matches}))[:160]
             self.widgets["activity"].set_text(
