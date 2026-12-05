@@ -72,8 +72,10 @@ The first prototype must stay lightweight and use XFCE/D-Bus services already pr
 - [x] XFCE notification-history panel plugin added to the taskbar configuration.
 - [ ] Verify plugin identifier and availability in Debian 13 Trixie package build.
 - [ ] Verify notification preference keys and visual behavior in the Live ISO.
-- [ ] Implement the two-tab Phoenix panel.
-- [ ] Connect real system state and actions for each quick control.
+- [x] Implement the two-tab GTK4 Control Center shell.
+- [x] Read and toggle XFCE Notify Daemon Do Not Disturb through `xfconf-query` as the current user.
+- [ ] Build a Phoenix-owned notification timeline; current history remains in the XFCE panel plugin.
+- [ ] Connect and validate remaining real system state and actions for each quick control.
 - [ ] Add accessibility and keyboard interaction tests.
 
-**Important:** The current prototype only configures XFCE's notification service and its history plugin. It does not yet implement the custom Phoenix two-tab center or functional quick-control toggles.
+**Important:** The GTK4 two-tab Control Center now exists, and its Do Not Disturb switch reads/writes the real XFCE Notify Daemon preference. Notification history is still provided by the XFCE panel plugin; Phoenix does not yet own a notification database, grouping, clear actions, per-app policy or quiet hours. The other controls have differing implementation states documented in the Control Center README.
