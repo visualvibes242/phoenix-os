@@ -8,9 +8,9 @@ from pathlib import Path
 import gi
 
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gio, Gtk
+from gi.repository import Gio, GLib, Gtk
 
-from core import (ToolCatalog, WorkspaceCatalog, analyze_project_directory, inspect_project_environment, launch_tool, validate_project_directory)
+from core import (ToolCatalog, WorkspaceCatalog, analyze_project_directory, inspect_project_environment, build_preparation_actions, start_preparation, launch_tool, validate_project_directory)
 
 CSS = """
 window { background: #15191F; color: #E8EDF3; }
@@ -50,6 +50,8 @@ class PhoenixCodeMode(Gtk.Application):
         self.project_path: Path | None = None
         self.analysis_container = None
         self.environment_container = None
+        self.preparation_process = None
+        self.preparation_cancel_button = None
         self.window = None
         self.content_stack = None
         self.status_label = None
@@ -534,12 +536,103 @@ class PhoenixCodeMode(Gtk.Application):
             note.add_css_class("muted")
             self.environment_container.append(note)
         safety = Gtk.Label(
-            label="Vérification en lecture seule : aucune dépendance installée, aucun fichier modifié et aucun script de projet exécuté.",
+            label="Diagnostic en lecture seule. Les préparations ci-dessous ne démarrent qu'après confirmation.",
             xalign=0, wrap=True,
         )
         safety.add_css_class("status-ok")
         self.environment_container.append(safety)
-        self._set_status("Environnements vérifiés · aucune installation ni modification effectuée")
+        try:
+            actions = build_preparation_actions(self.project_path)
+        except (OSError, ValueError) as error:
+            self._set_status(f"Préparation indisponible : {error}")
+            return
+        if actions:
+            action_heading = Gtk.Label(label="Actions de préparation disponibles", xalign=0)
+            action_heading.add_css_class("card-title")
+            self.environment_container.append(action_heading)
+            for action in actions:
+                action_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
+                title = Gtk.Label(label=action.title, xalign=0, wrap=True)
+                title.add_css_class("card-title")
+                detail = Gtk.Label(label=action.explanation, xalign=0, wrap=True)
+                detail.add_css_class("muted")
+                run_button = Gtk.Button(label="Préparer…")
+                run_button.set_halign(Gtk.Align.START)
+                run_button.connect("clicked", self._confirm_preparation, action)
+                action_box.append(title)
+                action_box.append(detail)
+                action_box.append(run_button)
+                self.environment_container.append(action_box)
+        else:
+            none = Gtk.Label(label="Aucune action de préparation sûre n'est actuellement proposée pour ce dossier.", xalign=0, wrap=True)
+            none.add_css_class("muted")
+            self.environment_container.append(none)
+        self._set_status("Environnements vérifiés · aucune préparation lancée")
+
+
+    def _confirm_preparation(self, _button, action):
+        if self.preparation_process is not None:
+            self._set_status("Une préparation est déjà en cours.")
+            return
+        dialog = Gtk.MessageDialog(
+            transient_for=self.window, modal=True,
+            message_type=Gtk.MessageType.WARNING,
+            buttons=Gtk.ButtonsType.NONE,
+            text=f"Confirmer : {action.title} ?",
+        )
+        dialog.set_secondary_text(
+            f"{action.explanation}\\n\\n"
+            f"Dossier : {action.working_directory}\\n"
+            f"Commande : {' '.join(action.command)}\\n\\n"
+            "Cette opération peut télécharger des fichiers et modifier le dossier du projet. "
+            "Les paquets installés et les fichiers créés ne seront pas automatiquement supprimés en cas d'annulation."
+        )
+        dialog.add_button("Annuler", Gtk.ResponseType.CANCEL)
+        dialog.add_button("Confirmer et exécuter", Gtk.ResponseType.ACCEPT)
+        dialog.connect("response", self._on_preparation_confirmed, action)
+        dialog.present()
+
+    def _on_preparation_confirmed(self, dialog, response, action):
+        dialog.destroy()
+        if response != Gtk.ResponseType.ACCEPT:
+            self._set_status("Préparation annulée avant exécution.")
+            return
+        try:
+            self.preparation_process = start_preparation(action)
+        except (OSError, ValueError) as error:
+            self._set_status(f"Impossible de démarrer la préparation : {error}")
+            return
+        self._set_status(f"Préparation en cours · journal : {self.preparation_process.log_path}")
+        self.preparation_cancel_button = Gtk.Button(label="Annuler la préparation")
+        self.preparation_cancel_button.add_css_class("destructive-action")
+        self.preparation_cancel_button.set_halign(Gtk.Align.START)
+        self.preparation_cancel_button.connect("clicked", self._cancel_preparation)
+        self.environment_container.append(self.preparation_cancel_button)
+        GLib.timeout_add(500, self._poll_preparation)
+
+    def _cancel_preparation(self, _button):
+        if self.preparation_process is not None:
+            self.preparation_process.cancel()
+            self._set_status("Demande d'annulation envoyée…")
+
+    def _poll_preparation(self):
+        if self.preparation_process is None:
+            return GLib.SOURCE_REMOVE
+        code = self.preparation_process.poll()
+        if code is None:
+            return GLib.SOURCE_CONTINUE
+        log_path = self.preparation_process.log_path
+        self.preparation_process = None
+        if self.preparation_cancel_button is not None:
+            self.preparation_cancel_button.set_sensitive(False)
+            self.preparation_cancel_button = None
+        if code == 0:
+            self._set_status(f"Préparation terminée avec succès · journal : {log_path}")
+        elif code < 0:
+            self._set_status(f"Préparation interrompue (signal {-code}) · journal : {log_path}")
+        else:
+            self._set_status(f"Échec de la préparation (code {code}) · journal : {log_path}")
+        return GLib.SOURCE_REMOVE
 
     def refresh_tools(self):
         checked = 0
