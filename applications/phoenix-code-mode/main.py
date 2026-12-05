@@ -11,6 +11,7 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Gio, GLib, Gtk
 
 from core import (ToolCatalog, WorkspaceCatalog, analyze_project_directory, inspect_project_environment, build_preparation_actions, start_preparation, launch_tool, validate_project_directory)
+from history import ProjectHistory
 
 CSS = """
 window { background: #15191F; color: #E8EDF3; }
@@ -45,6 +46,8 @@ class PhoenixCodeMode(Gtk.Application):
         )
         self.catalog = ToolCatalog()
         self.workspace_catalog = WorkspaceCatalog(self.catalog)
+        self.project_history = ProjectHistory()
+        self.history_container = None
         self.active_workspace_id = None
         self.workspace_container = None
         self.project_path: Path | None = None
@@ -259,6 +262,12 @@ class PhoenixCodeMode(Gtk.Application):
             return
 
         self.active_workspace_id = workspace_id
+        if self.project_path is not None:
+            try:
+                self.project_history.record(self.project_path, workspace_id)
+                self._render_project_history()
+            except (OSError, ValueError) as error:
+                self._set_status(f"Profil sélectionné, historique non enregistré : {error}")
         while self.workspace_container.get_first_child() is not None:
             self.workspace_container.remove(self.workspace_container.get_first_child())
 
@@ -342,6 +351,15 @@ class PhoenixCodeMode(Gtk.Application):
         self.environment_container = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         card.append(self.environment_container)
         page.append(card)
+
+        history_card = self._card(
+            "Projets récents",
+            "Reprenez un dossier déjà ouvert. L'historique reste local à cet utilisateur et ne lit pas le contenu des projets.",
+        )
+        self.history_container = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=9)
+        history_card.append(self.history_container)
+        page.append(history_card)
+        self._render_project_history()
         return scroll
 
     def _add_project_label(self, parent):
@@ -349,6 +367,128 @@ class PhoenixCodeMode(Gtk.Application):
         label.add_css_class("accent")
         parent.append(label)
         self.project_labels.append(label)
+
+    def _render_project_history(self):
+        if self.history_container is None:
+            return
+        while self.history_container.get_first_child() is not None:
+            self.history_container.remove(self.history_container.get_first_child())
+        try:
+            projects = self.project_history.list_projects()
+            exclusions = self.project_history.list_exclusions()
+        except (OSError, ValueError) as error:
+            warning = Gtk.Label(
+                label=f"Historique indisponible : {error}. Le fichier n'a pas été réécrit.",
+                xalign=0, wrap=True,
+            )
+            warning.add_css_class("status-missing")
+            self.history_container.append(warning)
+            return
+        if not projects:
+            empty = Gtk.Label(label="Aucun projet récent.", xalign=0)
+            empty.add_css_class("muted")
+            self.history_container.append(empty)
+        valid_profiles = {item.workspace_id: item.name for item in self.workspace_catalog.list_workspaces()}
+        for item in projects:
+            row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
+            name = Gtk.Label(label=item["name"], xalign=0)
+            name.add_css_class("card-title")
+            path = Gtk.Label(label=item["path"], xalign=0, wrap=True)
+            path.add_css_class("muted")
+            profile = valid_profiles.get(item["workspace_id"], "Aucun profil enregistré")
+            meta = Gtk.Label(label=f"Dernier accès : {item['last_opened']} · Profil : {profile}", xalign=0, wrap=True)
+            meta.add_css_class("muted")
+            actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=7)
+            resume = Gtk.Button(label="Reprendre")
+            resume.connect("clicked", self._resume_recent_project, item["path"], item["workspace_id"])
+            remove = Gtk.Button(label="Retirer")
+            remove.connect("clicked", self._remove_recent_project, item["path"])
+            exclude = Gtk.Button(label="Exclure ce dossier…")
+            exclude.connect("clicked", self._confirm_exclude_project, item["path"])
+            actions.append(resume)
+            actions.append(remove)
+            actions.append(exclude)
+            row.append(name)
+            row.append(path)
+            row.append(meta)
+            row.append(actions)
+            self.history_container.append(row)
+        if exclusions:
+            heading = Gtk.Label(label="Dossiers exclus de l'historique", xalign=0)
+            heading.add_css_class("card-title")
+            self.history_container.append(heading)
+            for folder in exclusions:
+                row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=7)
+                label = Gtk.Label(label=folder, xalign=0, wrap=True)
+                label.set_hexpand(True)
+                label.add_css_class("muted")
+                restore = Gtk.Button(label="Réautoriser")
+                restore.connect("clicked", self._unexclude_project_folder, folder)
+                row.append(label)
+                row.append(restore)
+                self.history_container.append(row)
+
+    def _resume_recent_project(self, _button, path, workspace_id):
+        try:
+            self.project_path = validate_project_directory(path)
+            for label in self.project_labels:
+                label.set_text(str(self.project_path))
+            if hasattr(self, "analyze_project_button"):
+                self.analyze_project_button.set_sensitive(True)
+                self.inspect_environment_button.set_sensitive(True)
+            if self.analysis_container is not None:
+                self._clear_analysis()
+            if workspace_id:
+                self.active_workspace_id = workspace_id
+            self.project_history.record(self.project_path, workspace_id)
+            self._render_project_history()
+            self._show_page("projects")
+            self._set_status("Projet repris · aucun outil ni script lancé automatiquement")
+        except (OSError, ValueError) as error:
+            self._set_status(f"Impossible de reprendre ce projet : {error}")
+
+    def _remove_recent_project(self, _button, path):
+        try:
+            self.project_history.remove(path)
+            self._render_project_history()
+            self._set_status("Projet retiré de l'historique ; le dossier n'a pas été supprimé.")
+        except (OSError, ValueError) as error:
+            self._set_status(f"Retrait impossible : {error}")
+
+    def _confirm_exclude_project(self, _button, path):
+        dialog = Gtk.MessageDialog(
+            transient_for=self.window, modal=True,
+            message_type=Gtk.MessageType.WARNING,
+            buttons=Gtk.ButtonsType.NONE,
+            text="Exclure ce dossier de l'historique ?",
+        )
+        dialog.set_secondary_text(
+            f"{path}\n\nLes projets situés dans ce dossier ne seront plus enregistrés. "
+            "L'entrée sera retirée de l'historique ; aucun fichier du dossier ne sera supprimé."
+        )
+        dialog.add_button("Annuler", Gtk.ResponseType.CANCEL)
+        dialog.add_button("Exclure", Gtk.ResponseType.ACCEPT)
+        dialog.connect("response", self._on_exclude_project_response, path)
+        dialog.present()
+
+    def _on_exclude_project_response(self, dialog, response, path):
+        dialog.destroy()
+        if response != Gtk.ResponseType.ACCEPT:
+            return
+        try:
+            self.project_history.exclude(path)
+            self._render_project_history()
+            self._set_status("Dossier exclu de l'historique local.")
+        except (OSError, ValueError) as error:
+            self._set_status(f"Exclusion impossible : {error}")
+
+    def _unexclude_project_folder(self, _button, path):
+        try:
+            self.project_history.unexclude(path)
+            self._render_project_history()
+            self._set_status("Dossier de nouveau autorisé dans l'historique.")
+        except (OSError, ValueError) as error:
+            self._set_status(f"Modification des exclusions impossible : {error}")
 
     def _build_tools_page(self):
         scroll, page = self._page()
@@ -421,7 +561,12 @@ class PhoenixCodeMode(Gtk.Application):
                     self._clear_analysis()
                 for label in self.project_labels:
                     label.set_text(str(self.project_path))
-                self._set_status("Projet sélectionné · aucun fichier exécuté")
+                try:
+                    self.project_history.record(self.project_path, self.active_workspace_id)
+                    self._render_project_history()
+                    self._set_status("Projet sélectionné et ajouté à l'historique local · aucun fichier exécuté")
+                except (OSError, ValueError) as error:
+                    self._set_status(f"Projet sélectionné · historique non enregistré : {error}")
             except (AttributeError, OSError, ValueError) as error:
                 self._set_status(f"Dossier invalide : {error}")
         dialog.destroy()
