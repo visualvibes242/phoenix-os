@@ -44,6 +44,7 @@ class PhoenixControlCenter(Gtk.Application):
         self.display_outputs = []
         self._building_display_ui = False
         self.crop_widgets = {}
+        self.crop_preview_data = None
 
     def do_activate(self):
         window = Gtk.ApplicationWindow(application=self)
@@ -273,6 +274,19 @@ class PhoenixControlCenter(Gtk.Application):
             grid.attach(entry, 1, row, 1, 1)
             self.crop_widgets[key] = entry
         card.append(grid)
+        preview = Gtk.DrawingArea()
+        preview.set_content_width(320)
+        preview.set_content_height(180)
+        preview.set_hexpand(True)
+        preview.set_draw_func(self._draw_crop_preview)
+        self.crop_widgets["preview"] = preview
+        card.append(preview)
+        legend = Gtk.Label(
+            label="Orange : zone conservée · Gris : zone exclue",
+            xalign=0, wrap=True,
+        )
+        legend.add_css_class("subtitle")
+        card.append(legend)
         analyze = Gtk.Button(label="Analyze crop area")
         analyze.set_halign(Gtk.Align.START)
         analyze.connect("clicked", self._analyze_screen_crop)
@@ -282,6 +296,72 @@ class PhoenixControlCenter(Gtk.Application):
         self.crop_widgets["result"] = result
         card.append(result)
         return card
+
+    def _draw_crop_preview(self, _area, cr, width, height):
+        """Draw a proportional, schematic preview of the selected crop rectangle."""
+        cr.set_source_rgb(0.08, 0.10, 0.13)
+        cr.paint()
+
+        data = self.crop_preview_data
+        if data:
+            display_width = data["display_width"]
+            display_height = data["display_height"]
+        else:
+            output = self._selected_display()
+            mode = output.get("current_mode", "") if output else ""
+            match = __import__("re").fullmatch(r"(\\d+)x(\\d+)", mode)
+            if not match:
+                cr.set_source_rgb(0.78, 0.82, 0.87)
+                cr.select_font_face("Sans", 0, 0)
+                cr.set_font_size(12)
+                cr.move_to(16, height / 2)
+                cr.show_text("Aucun écran actif à prévisualiser")
+                return
+            display_width, display_height = int(match.group(1)), int(match.group(2))
+            if output.get("rotation") in {"left", "right"}:
+                display_width, display_height = display_height, display_width
+
+        margin = 18.0
+        available_width = max(1.0, width - 2 * margin)
+        available_height = max(1.0, height - 2 * margin)
+        scale = min(available_width / display_width, available_height / display_height)
+        screen_width = display_width * scale
+        screen_height = display_height * scale
+        left = (width - screen_width) / 2
+        top = (height - screen_height) / 2
+
+        cr.set_source_rgb(0.19, 0.23, 0.28)
+        cr.rectangle(left, top, screen_width, screen_height)
+        cr.fill()
+        cr.set_source_rgb(0.48, 0.54, 0.61)
+        cr.set_line_width(1.2)
+        cr.rectangle(left, top, screen_width, screen_height)
+        cr.stroke()
+
+        if data:
+            crop_left = left + data["x"] * scale
+            crop_top = top + data["y"] * scale
+            crop_width = data["width"] * scale
+            crop_height = data["height"] * scale
+            cr.set_source_rgba(0.94, 0.54, 0.21, 0.34)
+            cr.rectangle(crop_left, crop_top, crop_width, crop_height)
+            cr.fill()
+            cr.set_source_rgb(0.98, 0.59, 0.25)
+            cr.set_line_width(2.0)
+            cr.rectangle(crop_left, crop_top, crop_width, crop_height)
+            cr.stroke()
+            if crop_width > 90 and crop_height > 24:
+                cr.set_source_rgb(0.96, 0.96, 0.96)
+                cr.select_font_face("Sans", 0, 0)
+                cr.set_font_size(11)
+                cr.move_to(crop_left + 8, crop_top + 17)
+                cr.show_text("ZONE CONSERVÉE")
+        else:
+            cr.set_source_rgb(0.78, 0.82, 0.87)
+            cr.select_font_face("Sans", 0, 0)
+            cr.set_font_size(11)
+            cr.move_to(left + 8, top + 18)
+            cr.show_text("Écran complet")
 
     def _analyze_screen_crop(self, _button):
         output = self._selected_display()
@@ -295,11 +375,15 @@ class PhoenixControlCenter(Gtk.Application):
             output["name"], values["width"], values["height"], values["x"], values["y"]
         )
         if not result.get("ok"):
+            self.crop_preview_data = None
+            self.crop_widgets["preview"].queue_draw()
             bounds = ""
             if result.get("display_width"):
                 bounds = f" Current bounds: {result['display_width']} × {result['display_height']} px."
             self.crop_widgets["result"].set_text(result.get("error", "Analysis failed.") + bounds)
             return
+        self.crop_preview_data = result
+        self.crop_widgets["preview"].queue_draw()
         self.crop_widgets["result"].set_text(
             f"Valid rectangle: {result['width']} × {result['height']} px at "
             f"({result['x']}, {result['y']}). Remaining right: {result['right_remaining']} px; "
