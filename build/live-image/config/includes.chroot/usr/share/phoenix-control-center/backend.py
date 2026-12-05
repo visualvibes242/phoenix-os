@@ -398,8 +398,8 @@ def read_display_status():
                         if mode_match else ""
                     ),
                     "rotation": (
-                        re.search(r"\\((normal|left|right|inverted)\\b", line).group(1)
-                        if re.search(r"\\((normal|left|right|inverted)\\b", line)
+                        re.search(r"\((normal|left|right|inverted)\b", line).group(1)
+                        if re.search(r"\((normal|left|right|inverted)\b", line)
                         else "normal"
                     ),
                     "current_refresh": None,
