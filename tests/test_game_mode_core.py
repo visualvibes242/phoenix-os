@@ -212,7 +212,7 @@ class GamingModeCoreTests(unittest.TestCase):
         self.assertTrue(state["value"])
         self.assertEqual(focus.restore(), "restored")
         self.assertFalse(state["value"])
-        self.assertEqual(len(calls), 3)
+        self.assertEqual(len(calls), 4)
 
     def test_notification_focus_does_not_override_existing_dnd(self):
         class Result:
