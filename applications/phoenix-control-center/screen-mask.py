@@ -251,8 +251,8 @@ def main() -> int:
         geometry = window.get_geometry()
         translated = window.translate_coords(root, 0, 0)
         actual_geometry = (
-            int(translated.x),
-            int(translated.y),
+            int(translated.dst_x),
+            int(translated.dst_y),
             int(geometry.width),
             int(geometry.height),
         )
