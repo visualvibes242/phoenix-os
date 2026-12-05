@@ -116,6 +116,11 @@
 - [ ] Screen Cropper rejects non-integer, zero, negative and out-of-bounds rectangle dimensions.
 - [ ] Screen Cropper accounts for left/right output rotation when computing logical bounds.
 - [ ] Screen Cropper reports remaining right/bottom margins and retained area correctly.
+- [ ] Screen Cropper draws the full display bounds proportionally before analysis.
+- [ ] A valid crop is drawn proportionally in orange, with the excluded area remaining grey.
+- [ ] Preview proportions remain correct for wide, tall and rotated display modes.
+- [ ] An invalid analysis clears the previous crop overlay instead of showing stale geometry.
+- [ ] The schematic preview is clearly identified as a diagram, not a live screenshot or applied crop.
 - [ ] Screen Cropper analysis does not execute xrandr or change any display setting.
 - [ ] Screen Cropper remains available as geometry-only analysis when a physical crop method is unsupported.
 - [ ] No Apply control is added until an XRandR crop strategy and independent rollback have been tested on supported hardware.
