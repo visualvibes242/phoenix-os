@@ -564,5 +564,16 @@ class GamingModeCoreTests(unittest.TestCase):
         self.assertEqual(plan["actions"], [])
 
 
+    def test_unverified_power_profiles_daemon_proposes_no_action(self):
+        plan = core.build_performance_plan("performance", {
+            "selected_backend": "power-profiles-daemon",
+            "power_profiles": {"available": True, "current": None},
+            "cpufreq": [{"cpu": "cpu0", "writable": True,
+                         "available": ["performance"]}],
+        })
+        self.assertEqual(plan["actions"], [])
+        self.assertTrue(plan["warnings"])
+
+
 if __name__ == "__main__":
     unittest.main()
