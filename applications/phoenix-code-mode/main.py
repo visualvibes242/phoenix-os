@@ -50,7 +50,12 @@ class PhoenixCodeMode(Gtk.Application):
         self.project_history = ProjectHistory()
         self.history_container = None
         self.active_workspace_id = None
-        self.workspace_container = None\n        self.custom_profile_container = None\n        self.profile_name_entry = None\n        self.profile_id_entry = None\n        self.profile_description_entry = None\n        self.profile_tool_checks = {}
+        self.workspace_container = None
+        self.custom_profile_container = None
+        self.profile_name_entry = None
+        self.profile_id_entry = None
+        self.profile_description_entry = None
+        self.profile_tool_checks = {}
         self.project_path: Path | None = None
         self.analysis_container = None
         self.environment_container = None
