@@ -1,0 +1,163 @@
+#!/usr/bin/env python3
+"""Phoenix Gaming Mode — GTK4 profile launcher prototype."""
+import gi
+gi.require_version("Gtk", "4.0")
+from gi.repository import Gio, GLib, Gtk
+import core
+
+CSS = """
+window { background: #15191F; color: #E8EDF3; }
+headerbar { background: #202630; border: 0; }
+.title { color: #E8EDF3; font-weight: 700; font-size: 1.25em; }
+.muted { color: #AAB5C2; }
+.card { background: #202630; border: 1px solid #303B49; border-radius: 12px; padding: 16px; }
+.accent { color: #F08A36; font-weight: 600; }
+button.suggested-action { background: #F08A36; color: #15191F; }
+entry { min-height: 36px; }
+"""
+
+class GamingMode(Gtk.Application):
+    def __init__(self):
+        super().__init__(application_id="org.phoenixos.GamingMode",
+                         flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
+        self.config_path = core.config_path_from_env()
+        self.config = core.load_config(self.config_path)
+        self.process = None
+        self.widgets = {}
+
+    def do_activate(self):
+        window = Gtk.ApplicationWindow(application=self)
+        window.set_title("Phoenix Gaming Mode")
+        window.set_default_size(620, 600)
+        css = Gtk.CssProvider()
+        css.load_from_data(CSS.encode("utf-8"))
+        Gtk.StyleContext.add_provider_for_display(
+            window.get_display(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        root.set_margin_top(20)
+        root.set_margin_bottom(20)
+        root.set_margin_start(22)
+        root.set_margin_end(22)
+
+        heading = Gtk.Label(label="Gaming Mode", xalign=0)
+        heading.add_css_class("title")
+        root.append(heading)
+        intro = Gtk.Label(
+            label="Choisis un profil, configure son lanceur et démarre ton jeu.",
+            xalign=0, wrap=True)
+        intro.add_css_class("muted")
+        root.append(intro)
+
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        card.add_css_class("card")
+        card.append(Gtk.Label(label="Profil de jeu", xalign=0))
+        self.widgets["profile_model"] = Gtk.StringList.new(
+            [p["name"] for p in self.config["profiles"]])
+        dropdown = Gtk.DropDown(model=self.widgets["profile_model"])
+        dropdown.connect("notify::selected", self._on_profile_changed)
+        self.widgets["profile_dropdown"] = dropdown
+        card.append(dropdown)
+
+        self.widgets["description"] = Gtk.Label(label="", xalign=0, wrap=True)
+        self.widgets["description"].add_css_class("muted")
+        card.append(self.widgets["description"])
+        card.append(Gtk.Label(label="Commande de lancement", xalign=0))
+        self.widgets["command"] = Gtk.Entry()
+        self.widgets["command"].set_placeholder_text(
+            'Ex. steam, ou "/chemin/vers/Mon jeu" --option')
+        card.append(self.widgets["command"])
+        help_text = Gtk.Label(
+            label="Commande exécutée directement, sans shell. Mets entre guillemets les chemins contenant des espaces.",
+            xalign=0, wrap=True)
+        help_text.add_css_class("muted")
+        card.append(help_text)
+
+        self.widgets["gamemode"] = Gtk.CheckButton(
+            label="Utiliser Feral GameMode si installé")
+        self.widgets["mangohud"] = Gtk.CheckButton(
+            label="Afficher MangoHud si installé (FPS et métriques compatibles)")
+        card.append(self.widgets["gamemode"])
+        card.append(self.widgets["mangohud"])
+        root.append(card)
+
+        buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        save = Gtk.Button(label="Enregistrer le profil")
+        save.connect("clicked", self._save_profile)
+        buttons.append(save)
+        launch = Gtk.Button(label="Lancer le jeu")
+        launch.add_css_class("suggested-action")
+        launch.connect("clicked", self._launch_game)
+        buttons.append(launch)
+        root.append(buttons)
+
+        self.widgets["status"] = Gtk.Label(
+            label="Prêt — aucun lanceur démarré par Phoenix.", xalign=0, wrap=True)
+        self.widgets["status"].add_css_class("accent")
+        root.append(self.widgets["status"])
+        note = Gtk.Label(
+            label="Cette première version ne modifie ni le gouverneur CPU, ni les priorités système, ni les services en arrière-plan. Elle ne promet aucun gain de FPS.",
+            xalign=0, wrap=True)
+        note.add_css_class("muted")
+        root.append(note)
+        window.set_child(root)
+        window.present()
+        self._load_selected_profile()
+
+    def _profile(self):
+        index = self.widgets["profile_dropdown"].get_selected()
+        return self.config["profiles"][index]
+
+    def _on_profile_changed(self, _dropdown, _param):
+        self._load_selected_profile()
+
+    def _load_selected_profile(self):
+        profile = self._profile()
+        self.widgets["description"].set_text(profile["description"])
+        self.widgets["command"].set_text(profile["command"])
+
+    def _save_profile(self, _button):
+        profile = self._profile()
+        profile["command"] = self.widgets["command"].get_text().strip()
+        try:
+            core.save_config(self.config_path, self.config)
+            self.widgets["status"].set_text(
+                "Profil « " + profile["name"] + " » enregistré.")
+        except (OSError, ValueError) as error:
+            self.widgets["status"].set_text("Enregistrement impossible : " + str(error))
+
+    def _launch_game(self, _button):
+        if self.process is not None:
+            self.widgets["status"].set_text(
+                "Un processus de lancement démarré par Phoenix est encore actif.")
+            return
+        profile = self._profile()
+        command = self.widgets["command"].get_text().strip()
+        try:
+            argv = core.build_launch_argv(
+                command,
+                self.widgets["gamemode"].get_active(),
+                self.widgets["mangohud"].get_active())
+            flags = (Gio.SubprocessFlags.STDOUT_SILENCE |
+                     Gio.SubprocessFlags.STDERR_SILENCE)
+            self.process = Gio.Subprocess.new(argv, flags)
+            self.process.wait_async(None, self._on_process_finished, profile["name"])
+            self.widgets["status"].set_text(
+                "Lanceur de « " + profile["name"] + " » démarré. Phoenix surveille ce processus.")
+        except (ValueError, GLib.Error, OSError) as error:
+            self.process = None
+            self.widgets["status"].set_text("Impossible de lancer : " + str(error))
+
+    def _on_process_finished(self, process, result, profile_name):
+        try:
+            process.wait_finish(result)
+            status = "terminé" if process.get_successful() else "s’est terminé avec une erreur"
+        except GLib.Error as error:
+            status = "surveillance interrompue : " + str(error)
+        self.process = None
+        self.widgets["status"].set_text(
+            "Le processus de lancement de « " + profile_name + " » " + status +
+            ". Le jeu peut continuer si le lanceur a démarré un autre processus.")
+
+if __name__ == "__main__":
+    GamingMode().run(None)
