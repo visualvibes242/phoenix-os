@@ -56,6 +56,7 @@ class PhoenixCodeMode(Gtk.Application):
         self.profile_id_entry = None
         self.profile_description_entry = None
         self.profile_tool_checks = {}
+        self.editing_profile_id = None
         self.project_path: Path | None = None
         self.analysis_container = None
         self.environment_container = None
@@ -279,7 +280,14 @@ class PhoenixCodeMode(Gtk.Application):
         save_profile.add_css_class("suggested-action")
         save_profile.set_halign(Gtk.Align.START)
         save_profile.connect("clicked", self._save_custom_profile)
+        self.save_profile_button = save_profile
         custom_card.append(save_profile)
+        cancel_edit = Gtk.Button(label="Annuler la modification")
+        cancel_edit.set_halign(Gtk.Align.START)
+        cancel_edit.connect("clicked", self._reset_custom_profile_form)
+        self.cancel_profile_edit_button = cancel_edit
+        cancel_edit.set_visible(False)
+        custom_card.append(cancel_edit)
         self.custom_profile_container = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=7)
         custom_card.append(self.custom_profile_container)
         self._render_custom_profiles()
@@ -338,10 +346,13 @@ class PhoenixCodeMode(Gtk.Application):
             label.set_wrap(True)
             show = Gtk.Button(label="Afficher")
             show.connect("clicked", self._select_workspace, profile.workspace_id)
+            edit = Gtk.Button(label="Modifier")
+            edit.connect("clicked", self._edit_custom_profile, profile.workspace_id)
             remove = Gtk.Button(label="Supprimer")
             remove.connect("clicked", self._confirm_remove_custom_profile, profile.workspace_id)
             row.append(label)
             row.append(show)
+            row.append(edit)
             row.append(remove)
             self.custom_profile_container.append(row)
 
@@ -355,20 +366,52 @@ class PhoenixCodeMode(Gtk.Application):
         )
         try:
             profile = WorkspaceSpec(workspace_id, name, description, tool_ids)
-            self.custom_profile_store.save_profile(
-                profile, {item.tool_id for item in self.catalog.list_tools()}
-            )
+            valid_tools = {item.tool_id for item in self.catalog.list_tools()}
+            if self.editing_profile_id:
+                if workspace_id != self.editing_profile_id:
+                    raise ValueError("L'identifiant d'un profil existant ne peut pas être modifié")
+                self.custom_profile_store.update_profile(profile, valid_tools)
+            else:
+                self.custom_profile_store.save_profile(profile, valid_tools)
             self._reload_workspace_catalog()
             self._render_workspace_profiles()
             self._render_custom_profiles()
-            self.profile_name_entry.set_text("")
-            self.profile_id_entry.set_text("")
-            self.profile_description_entry.set_text("")
-            for check in self.profile_tool_checks.values():
-                check.set_active(False)
+            self._reset_custom_profile_form()
             self._set_status(f"Profil « {name} » enregistré localement.")
         except (OSError, ValueError) as error:
             self._set_status(f"Profil non enregistré : {error}")
+
+    def _edit_custom_profile(self, _button, workspace_id):
+        try:
+            profile = next(
+                item for item in self.custom_profile_store.list_profiles()
+                if item.workspace_id == workspace_id
+            )
+        except (OSError, ValueError, StopIteration) as error:
+            self._set_status(f"Impossible de charger ce profil : {error}")
+            return
+        self.editing_profile_id = workspace_id
+        self.profile_name_entry.set_text(profile.name)
+        self.profile_id_entry.set_text(profile.workspace_id)
+        self.profile_id_entry.set_sensitive(False)
+        self.profile_description_entry.set_text(profile.description)
+        for tool_id, check in self.profile_tool_checks.items():
+            check.set_active(tool_id in profile.tool_ids)
+        self.save_profile_button.set_label("Enregistrer les modifications")
+        self.cancel_profile_edit_button.set_visible(True)
+        self._set_status(f"Modification du profil « {profile.name} ».")
+
+    def _reset_custom_profile_form(self, _button=None):
+        self.editing_profile_id = None
+        if self.profile_name_entry is not None:
+            self.profile_name_entry.set_text("")
+            self.profile_id_entry.set_text("")
+            self.profile_id_entry.set_sensitive(True)
+            self.profile_description_entry.set_text("")
+            for check in self.profile_tool_checks.values():
+                check.set_active(False)
+            self.save_profile_button.set_label("Enregistrer ce profil")
+            self.cancel_profile_edit_button.set_visible(False)
 
     def _confirm_remove_custom_profile(self, _button, workspace_id):
         dialog = Gtk.MessageDialog(
