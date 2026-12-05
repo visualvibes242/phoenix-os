@@ -224,7 +224,13 @@ class GamingMode(Gtk.Application):
     def _update_fullscreen_focus(self):
         if not self.fullscreen_focus_requested:
             return
-        game_pids = set(self.tracked_processes) | set(self.delegated_processes)
+        snapshot = core.read_process_snapshot()
+        profile = next(
+            (item for item in self.config["profiles"] if item["id"] == self.session_profile),
+            {"process_names": []})
+        game_pids = core.collect_game_window_pids(
+            snapshot, self.tracked_processes, profile.get("process_names", []),
+            self.delegated_processes)
         transition = self.fullscreen_focus.update(game_pids)
         if transition is None:
             return
