@@ -73,6 +73,36 @@ class GamingModeCoreTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             core.build_launch_argv("game", True, False, which=lambda _name: None)
 
+
+    def test_cpu_counter_parsing_and_usage(self):
+        first = core.parse_cpu_counters("cpu  100 0 50 850 0 0 0 0")
+        second = core.parse_cpu_counters("cpu  150 0 70 880 0 0 0 0")
+        self.assertEqual(first, (1000, 850))
+        self.assertEqual(core.calculate_cpu_percent(first, second), 70.0)
+        self.assertIsNone(core.calculate_cpu_percent(None, second))
+
+    def test_memory_status_uses_memavailable(self):
+        result = core.parse_memory_status(
+            "MemTotal:       8192000 kB\\nMemAvailable:   4096000 kB\\n")
+        self.assertEqual(result["used_mib"], 4000)
+        self.assertEqual(result["total_mib"], 8000)
+        self.assertEqual(result["percent"], 50.0)
+
+    def test_memory_status_rejects_missing_values(self):
+        with self.assertRaises(ValueError):
+            core.parse_memory_status("MemTotal: 1000 kB\\n")
+
+    def test_temperature_reads_millidegrees(self):
+        with tempfile.TemporaryDirectory() as directory:
+            sensor = Path(directory) / "class/thermal/thermal_zone0/temp"
+            sensor.parent.mkdir(parents=True)
+            sensor.write_text("52340", encoding="ascii")
+            self.assertEqual(core.read_temperature_celsius(directory), 52.3)
+
+    def test_missing_temperature_is_not_fabricated(self):
+        with tempfile.TemporaryDirectory() as directory:
+            self.assertIsNone(core.read_temperature_celsius(directory))
+
     def test_config_path_respects_xdg(self):
         self.assertEqual(
             core.config_path_from_env({"XDG_CONFIG_HOME": "/tmp/config"}),
