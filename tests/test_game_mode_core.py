@@ -170,6 +170,25 @@ class GamingModeCoreTests(unittest.TestCase):
         self.assertEqual(core.match_profile_processes(
             [{"pid": 1, "name": "game"}], []), [])
 
+    def test_new_user_process_match_excludes_baseline_and_other_users(self):
+        snapshot = {
+            10: {"pid": 10, "starttime": 100, "uid": 1000, "name": "steam"},
+            11: {"pid": 11, "starttime": 110, "uid": 1000, "name": "game", "exe_name": "game"},
+            12: {"pid": 12, "starttime": 120, "uid": 1001, "name": "game", "exe_name": "game"},
+            13: {"pid": 13, "starttime": 130, "uid": 1000, "name": "game", "exe_name": "game"},
+        }
+        baseline = {10: 100, 11: 110}
+        matches = core.match_new_user_processes(snapshot, baseline, ["game"], 1000)
+        self.assertEqual([item["pid"] for item in matches], [13])
+
+    def test_new_user_process_match_rejects_reused_pid(self):
+        snapshot = {
+            11: {"pid": 11, "starttime": 999, "uid": 1000, "name": "game"}
+        }
+        matches = core.match_new_user_processes(
+            snapshot, {11: 110}, ["game"], 1000)
+        self.assertEqual([item["pid"] for item in matches], [11])
+
     def test_config_path_respects_xdg(self):
         self.assertEqual(
             core.config_path_from_env({"XDG_CONFIG_HOME": "/tmp/config"}),
