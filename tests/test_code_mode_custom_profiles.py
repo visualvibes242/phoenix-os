@@ -60,6 +60,51 @@ class CustomWorkspaceStoreTests(unittest.TestCase):
             store.remove_profile("my-profile")
             self.assertEqual(store.list_profiles(), ())
 
+    def test_export_then_import_profiles(self):
+        with tempfile.TemporaryDirectory() as directory:
+            valid = {item.tool_id for item in DEFAULT_TOOLS}
+            source = CustomWorkspaceStore(Path(directory) / "source.json")
+            target = CustomWorkspaceStore(Path(directory) / "target.json")
+            profile = WorkspaceSpec("network-lab", "Labo réseau", "Cisco et GNS3", ("ssh", "wireshark"))
+            source.save_profile(profile, valid)
+            export_path = Path(directory) / "export" / "phoenix.json"
+            self.assertEqual(source.export_profiles(export_path), 1)
+            self.assertEqual(target.import_profiles(export_path, valid), 1)
+            self.assertEqual(target.list_profiles(), (profile,))
+            self.assertEqual(export_path.stat().st_mode & 0o777, 0o600)
+
+    def test_import_conflict_is_all_or_nothing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            valid = {item.tool_id for item in DEFAULT_TOOLS}
+            store = CustomWorkspaceStore(Path(directory) / "local.json")
+            existing = WorkspaceSpec("already-here", "Local", "Profil local", ("git",))
+            store.save_profile(existing, valid)
+            incoming = CustomWorkspaceStore(Path(directory) / "incoming.json")
+            incoming.save_profile(WorkspaceSpec("new-one", "Nouveau", "À importer", ("python",)), valid)
+            incoming.save_profile(WorkspaceSpec("already-here", "Collision", "Conflit", ("git",)), valid)
+            export_path = Path(directory) / "incoming-export.json"
+            incoming.export_profiles(export_path)
+            with self.assertRaises(ValueError):
+                store.import_profiles(export_path, valid)
+            self.assertEqual(store.list_profiles(), (existing,))
+
+    def test_import_rejects_unknown_tools_without_changes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "incoming.json"
+            path.write_text('{"version": 1, "profiles": [{"workspace_id": "my-profile", "name": "Profil", "description": "Test", "tool_ids": ["missing-tool"]}]}', encoding="utf-8")
+            store = CustomWorkspaceStore(Path(directory) / "local.json")
+            with self.assertRaises(ValueError):
+                store.import_profiles(path, {item.tool_id for item in DEFAULT_TOOLS})
+            self.assertEqual(store.list_profiles(), ())
+
+    def test_import_rejects_reserved_builtin_ids(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "incoming.json"
+            path.write_text('{"version": 1, "profiles": [{"workspace_id": "python", "name": "Python", "description": "Test", "tool_ids": ["python"]}]}', encoding="utf-8")
+            store = CustomWorkspaceStore(Path(directory) / "local.json")
+            with self.assertRaises(ValueError):
+                store.preview_import(path, {item.tool_id for item in DEFAULT_TOOLS})
+
     def test_corrupt_file_is_preserved(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "profiles.json"
