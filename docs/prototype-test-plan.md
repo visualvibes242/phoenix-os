@@ -134,6 +134,15 @@
 - [ ] If EWMH reservation is unsupported or inconsistent, mask activation is refused and geometry-only mode remains available.
 - [ ] No Apply control is added until an XRandR crop strategy and independent rollback have been tested on supported hardware.
 
+### G.1 Tests automatisés Screen Mask — sans serveur graphique
+
+- [ ] La CI compile `screen-mask.py`, `screen_mask_core.py` et les tests.
+- [ ] Les tests unitaires détectent correctement les sorties RandR actives.
+- [ ] Les tests refusent zéro sortie, plusieurs sorties et une géométrie ne couvrant pas le bureau racine.
+- [ ] Les tests valident les quatre bords, les limites de taille et les 12 valeurs EWMH.
+- [ ] Exécuter localement : `python3 -m unittest discover -s tests -p "test_screen_mask_core.py" -v`.
+- [ ] Les résultats CI sont verts avant tout essai graphique.
+
 ## H. Contrôles rapides — fonctions futures
 
 - [ ] Wi-Fi : scan, sélection et connexion aux réseaux enregistrés.
