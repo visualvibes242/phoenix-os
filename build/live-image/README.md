@@ -46,8 +46,8 @@ Une première application GTK4 est ajoutée au système Live :
 - Le Screen Cropper vérifie la géométrie puis dessine un aperçu schématique 2D proportionnel : orange pour la zone conservée, gris pour la zone exclue. Ce n'est ni une capture réelle de l'écran ni un recadrage appliqué.
 - Un script Screen Mask autonome et expérimental utilise une fenêtre dock X11 noire et les struts EWMH ; il refuse les configurations multi-écrans et vérifie `_NET_WORKAREA`. Il n'est pas intégré au Control Center et n'est pas validé à ce stade.
 - Le prototype Bluetooth agit sur le premier adaptateur détecté ; la sélection multi-adaptateur reste à faire.
-- Les profils audio avancés, l'égaliseur, les effets et Game Mode ne sont pas implémentés. Le réglage de luminosité est conditionnel aux permissions du périphérique et de la session utilisateur.
-- Les paquets `python3-gi`, `gir1.2-gtk-4.0`, `python3-xlib`, `bluez` et `pulseaudio-utils` fournissent les dépendances des prototypes.
+- Les profils audio avancés, l'égaliseur et les effets ne sont pas implémentés. Le premier prototype séparé de Phoenix Gaming Mode est installé dans `/usr/share/phoenix-game-mode/` et apparaît dans le menu des applications ; il gère quatre profils et lance les commandes configurées, avec intégration facultative à `gamemoderun` et `mangohud` lorsqu'ils sont installés. Il ne change pas encore les notifications, les priorités ou les services de fond. Le réglage de luminosité est conditionnel aux permissions du périphérique et de la session utilisateur.
+- Les paquets `python3-gi`, `gir1.2-gtk-4.0`, `python3-xlib`, `bluez` et `pulseaudio-utils` fournissent les dépendances des prototypes. Phoenix Gaming Mode réutilise les bindings GTK4 déjà installés ; `gamemode` et `mangohud` restent des intégrations facultatives non incluses par défaut.
 
 Il s'agit toujours d'une fenêtre d'application, pas du panneau coulissant final. Les commandes D-Bus, l'autorisation réelle, la compatibilité JSON de pactl, les dialogues GTK, le comportement EWMH/Xfwm4 du Screen Mask et le comportement matériel doivent être testés dans l'ISO avant de considérer ces fonctions comme validées.
 
