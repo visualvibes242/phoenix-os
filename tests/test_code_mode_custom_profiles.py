@@ -42,6 +42,16 @@ class CustomWorkspaceStoreTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 store.save_profile(profile, {item.tool_id for item in DEFAULT_TOOLS})
 
+    def test_update_custom_profile_keeps_identifier_and_changes_tools(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = CustomWorkspaceStore(Path(directory) / "profiles.json")
+            valid = {item.tool_id for item in DEFAULT_TOOLS}
+            original = WorkspaceSpec("my-profile", "Profil", "Description", ("git",))
+            updated = WorkspaceSpec("my-profile", "Profil réseau", "Outils réseau", ("ssh", "wireshark"))
+            store.save_profile(original, valid)
+            store.update_profile(updated, valid)
+            self.assertEqual(store.list_profiles(), (updated,))
+
     def test_remove_custom_profile(self):
         with tempfile.TemporaryDirectory() as directory:
             store = CustomWorkspaceStore(Path(directory) / "profiles.json")
