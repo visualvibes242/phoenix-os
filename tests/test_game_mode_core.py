@@ -493,5 +493,76 @@ class GamingModeCoreTests(unittest.TestCase):
             "/tmp/config/phoenix-os/gaming-mode.json")
 
 
+    def test_performance_capability_detection_reads_cpu_governors(self):
+        with tempfile.TemporaryDirectory() as directory:
+            cpu = Path(directory) / "devices/system/cpu/cpu0/cpufreq"
+            cpu.mkdir(parents=True)
+            (cpu / "scaling_governor").write_text("powersave", encoding="ascii")
+            (cpu / "scaling_available_governors").write_text(
+                "performance powersave schedutil", encoding="ascii")
+            result = core.detect_performance_capabilities(
+                directory, which=lambda _name: None,
+                access=lambda _path, _mode: True)
+        self.assertEqual(result["selected_backend"], "cpufreq")
+        self.assertEqual(result["cpufreq"][0]["current"], "powersave")
+        self.assertTrue(result["cpufreq"][0]["writable"])
+
+    def test_performance_capability_detection_handles_missing_interfaces(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result = core.detect_performance_capabilities(
+                directory, which=lambda _name: None)
+        self.assertIsNone(result["selected_backend"])
+        self.assertFalse(result["gamemode"]["available"])
+
+    def test_power_profiles_backend_takes_precedence_over_cpufreq(self):
+        with tempfile.TemporaryDirectory() as directory:
+            cpu = Path(directory) / "devices/system/cpu/cpu0/cpufreq"
+            cpu.mkdir(parents=True)
+            (cpu / "scaling_governor").write_text("powersave", encoding="ascii")
+            (cpu / "scaling_available_governors").write_text(
+                "performance powersave schedutil", encoding="ascii")
+            result = core.detect_performance_capabilities(
+                directory, which=lambda name: "/usr/bin/powerprofilesctl"
+                if name == "powerprofilesctl" else None,
+                access=lambda _path, _mode: True,
+                runner=lambda *args, **kwargs: type(
+                    "Result", (), {"returncode": 0, "stdout": "balanced\n"})())
+        self.assertEqual(result["selected_backend"], "power-profiles-daemon")
+        self.assertEqual(result["power_profiles"]["current"], "balanced")
+
+    def test_performance_plan_uses_only_selected_backend(self):
+        capabilities = {
+            "selected_backend": "power-profiles-daemon",
+            "power_profiles": {"available": True, "current": "balanced"},
+            "cpufreq": [{"cpu": "cpu0", "writable": True,
+                         "available": ["performance"]}],
+        }
+        plan = core.build_performance_plan("performance", capabilities)
+        self.assertEqual(len(plan["actions"]), 1)
+        self.assertEqual(plan["actions"][0]["target"], "performance")
+        self.assertEqual(plan["actions"][0]["backend"], "power-profiles-daemon")
+        self.assertFalse(plan["apply_supported"])
+
+    def test_performance_plan_checks_governor_support_and_permissions(self):
+        capabilities = {
+            "selected_backend": "cpufreq",
+            "cpufreq": [
+                {"cpu": "cpu0", "writable": True, "available": ["schedutil"]},
+                {"cpu": "cpu1", "writable": False, "available": ["performance"]},
+            ],
+            "power_profiles": {"available": False},
+        }
+        plan = core.build_performance_plan("balanced", capabilities)
+        self.assertEqual(plan["actions"][0]["cpus"], ["cpu0"])
+        self.assertEqual(plan["actions"][0]["target"], "schedutil")
+
+    def test_performance_plan_never_claims_to_apply(self):
+        plan = core.build_performance_plan("economy", {
+            "selected_backend": None, "power_profiles": {"available": False}})
+        self.assertFalse(plan["apply_supported"])
+        self.assertTrue(plan["advisory_only"])
+        self.assertEqual(plan["actions"], [])
+
+
 if __name__ == "__main__":
     unittest.main()
