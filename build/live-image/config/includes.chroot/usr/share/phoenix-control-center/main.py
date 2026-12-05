@@ -217,7 +217,20 @@ class PhoenixControlCenter(Gtk.Application):
             for output in outputs:
                 mode = output["current_mode"] or "No active mode"
                 primary = " · Primary" if output["primary"] else ""
-                summaries.append(f"{output['name']} · {mode} · {output['geometry']}{primary}")
+                available = []
+                for item in output["modes"]:
+                    rates = [
+                        f"{rate['hz']:g} Hz" for rate in item["refresh_rates"]
+                    ]
+                    rate_text = f" ({', '.join(rates)})" if rates else ""
+                    available.append(f"{item['resolution']}{rate_text}")
+                mode_summary = "; ".join(available[:8])
+                if len(available) > 8:
+                    mode_summary += f"; +{len(available) - 8} more"
+                summaries.append(
+                    f"{output['name']} · {mode} · {output['geometry']}{primary}\n"
+                    f"Modes: {mode_summary or 'not reported'}"
+                )
             self.status_labels["display"].set_text(
                 f"{len(outputs)} connected display(s) · X11 RandR"
             )
