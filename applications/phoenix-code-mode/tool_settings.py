@@ -29,7 +29,7 @@ class ToolSettingsStore:
         return f"{workspace_id}:{tool_id}"
 
     @classmethod
-    def validate(cls, arguments: str, working_directory: str) -> dict:
+    def validate(cls, arguments: str, working_directory: str, require_existing_directory: bool = True) -> dict:
         if not isinstance(arguments, str) or not isinstance(working_directory, str):
             raise ValueError("Réglages invalides")
         if len(arguments) > 1000 or "\x00" in arguments or "\n" in arguments or "\r" in arguments:
@@ -47,7 +47,7 @@ class ToolSettingsStore:
             raise ValueError("Chemin de travail invalide ou trop long")
         if working_directory:
             path = Path(working_directory).expanduser()
-            if not path.is_absolute() or not path.is_dir():
+            if not path.is_absolute() or (require_existing_directory and not path.is_dir()):
                 raise ValueError("Le dossier de travail doit être un dossier existant avec un chemin absolu")
             working_directory = str(path.resolve())
         return {"arguments": parsed, "working_directory": working_directory}
@@ -73,7 +73,7 @@ class ToolSettingsStore:
             cwd = value.get("working_directory", "")
             if not isinstance(arguments, list) or not all(isinstance(arg, str) for arg in arguments):
                 raise ValueError("Arguments enregistrés invalides")
-            validated = self.validate(shlex.join(arguments), cwd)
+            validated = self.validate(shlex.join(arguments), cwd, require_existing_directory=False)
             settings[key] = validated
         return settings
 
@@ -125,7 +125,7 @@ class ToolSettingsStore:
                     raise ValueError(f"Arguments invalides pour {tool_id}")
                 if not isinstance(working_directory, str):
                     raise ValueError(f"Dossier de travail invalide pour {tool_id}")
-                checked = self.validate(shlex.join(arguments), working_directory)
+                checked = self.validate(shlex.join(arguments), working_directory, require_existing_directory=False)
                 validated[key] = checked
         existing = set(self._load())
         conflicts = existing & set(validated)
