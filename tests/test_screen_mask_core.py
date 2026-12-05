@@ -1,7 +1,13 @@
 """Unit tests for pure Screen Mask geometry/EWMH calculations."""
+import sys
 import unittest
+from pathlib import Path
 
-from applications.phoenix_control_center.screen_mask_core import (
+sys.path.insert(
+    0, str(Path(__file__).resolve().parents[1] / "applications" / "phoenix-control-center")
+)
+
+from screen_mask_core import (
     build_struts,
     expected_workarea,
     max_band_size,
