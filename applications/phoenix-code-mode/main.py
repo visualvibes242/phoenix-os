@@ -13,6 +13,7 @@ from gi.repository import Gio, GLib, Gtk
 from core import (ToolCatalog, WorkspaceCatalog, WorkspaceSpec, DEFAULT_WORKSPACES, analyze_project_directory, inspect_project_environment, build_preparation_actions, start_preparation, launch_tool, validate_project_directory)
 from history import ProjectHistory
 from custom_profiles import CustomWorkspaceStore
+from tool_settings import ToolSettingsStore
 
 CSS = """
 window { background: #15191F; color: #E8EDF3; }
@@ -47,6 +48,7 @@ class PhoenixCodeMode(Gtk.Application):
         )
         self.catalog = ToolCatalog()
         self.custom_profile_store = CustomWorkspaceStore()
+        self.tool_settings_store = ToolSettingsStore()
         self.profile_load_error = None
         self.workspace_catalog = WorkspaceCatalog(self.catalog)
         self._reload_workspace_catalog()
@@ -578,6 +580,12 @@ class PhoenixCodeMode(Gtk.Application):
                 launch = Gtk.Button(label="Ouvrir")
                 launch.connect("clicked", self._launch_by_id, item.spec.tool_id)
                 row.append(launch)
+                settings = Gtk.Button(label="Paramètres")
+                settings.connect(
+                    "clicked", self._edit_tool_settings,
+                    workspace_id, item.spec.tool_id, item.spec.name
+                )
+                row.append(settings)
             elif item.available:
                 hint = Gtk.Label(label="CLI · ouverture dédiée à venir")
                 hint.add_css_class("muted")
@@ -1085,6 +1093,74 @@ class PhoenixCodeMode(Gtk.Application):
                 self._set_status(f"Détection impossible : {error}")
         self._set_status(f"{checked} outils vérifiés · aucun outil lancé")
 
+    def _edit_tool_settings(self, _button, workspace_id, tool_id, tool_name):
+        try:
+            settings = self.tool_settings_store.get(workspace_id, tool_id)
+        except (OSError, ValueError) as error:
+            self._set_status(f"Réglages illisibles : {error}")
+            return
+        dialog = Gtk.Dialog(
+            title=f"Paramètres · {tool_name}",
+            transient_for=self.window,
+            modal=True,
+        )
+        dialog.add_button("Annuler", Gtk.ResponseType.CANCEL)
+        dialog.add_button("Enregistrer", Gtk.ResponseType.ACCEPT)
+        content = dialog.get_content_area()
+        content.set_spacing(10)
+        content.set_margin_top(14)
+        content.set_margin_bottom(14)
+        content.set_margin_start(14)
+        content.set_margin_end(14)
+        explanation = Gtk.Label(
+            label=f"Ces réglages s'appliquent uniquement à « {tool_name} » dans le profil sélectionné.",
+            xalign=0, wrap=True,
+        )
+        explanation.add_css_class("muted")
+        content.append(explanation)
+        args_label = Gtk.Label(label="Arguments supplémentaires (facultatifs)", xalign=0)
+        content.append(args_label)
+        args_entry = Gtk.Entry()
+        args_entry.set_placeholder_text('--new-window --disable-extensions')
+        args_entry.set_text(__import__("shlex").join(settings["arguments"]))
+        content.append(args_entry)
+        cwd_label = Gtk.Label(label="Dossier de travail personnalisé (facultatif)", xalign=0)
+        content.append(cwd_label)
+        cwd_entry = Gtk.Entry()
+        cwd_entry.set_placeholder_text("/home/utilisateur/projets")
+        cwd_entry.set_text(settings["working_directory"])
+        content.append(cwd_entry)
+        note = Gtk.Label(
+            label="Les arguments sont séparés sans shell. Le dossier doit déjà exister. "
+                  "Laisser les deux champs vides rétablit le comportement par défaut.",
+            xalign=0, wrap=True,
+        )
+        note.add_css_class("muted")
+        content.append(note)
+        dialog.connect(
+            "response", self._on_tool_settings_response,
+            workspace_id, tool_id, args_entry, cwd_entry,
+        )
+        dialog.present()
+
+    def _on_tool_settings_response(
+        self, dialog, response, workspace_id, tool_id, args_entry, cwd_entry
+    ):
+        arguments = args_entry.get_text()
+        working_directory = cwd_entry.get_text().strip()
+        dialog.destroy()
+        if response != Gtk.ResponseType.ACCEPT:
+            return
+        try:
+            self.tool_settings_store.set(
+                workspace_id, tool_id, arguments, working_directory
+            )
+            self._set_status(
+                f"Réglages enregistrés pour {tool_id} dans le profil {workspace_id}."
+            )
+        except (OSError, ValueError) as error:
+            self._set_status(f"Réglages non enregistrés : {error}")
+
     def _launch_by_id(self, _button, tool_id):
         try:
             spec = self.catalog.get(tool_id)
@@ -1092,7 +1168,20 @@ class PhoenixCodeMode(Gtk.Application):
                 self._set_status("Choisissez d'abord un dossier de projet.")
                 self._show_page("projects")
                 return
-            process = launch_tool(spec, project_directory=self.project_path)
+            extra_arguments = ()
+            working_directory = None
+            if self.active_workspace_id is not None:
+                preferences = self.tool_settings_store.get(
+                    self.active_workspace_id, tool_id
+                )
+                extra_arguments = preferences["arguments"]
+                working_directory = preferences["working_directory"] or None
+            process = launch_tool(
+                spec,
+                project_directory=self.project_path,
+                extra_arguments=extra_arguments,
+                working_directory=working_directory,
+            )
             pid = getattr(process, "pid", None)
             self._set_status(f"{spec.name} lancé" + (f" · PID {pid}" if pid else ""))
         except (FileNotFoundError, OSError, ValueError) as error:
