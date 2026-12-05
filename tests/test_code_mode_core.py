@@ -1,0 +1,107 @@
+"""Unit tests for the dependency-free Phoenix Code Mode core."""
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(
+    0, str(Path(__file__).resolve().parents[1] / "applications" / "phoenix-code-mode")
+)
+
+from core import (
+    ToolCatalog,
+    ToolSpec,
+    build_launch_command,
+    launch_tool,
+    validate_project_directory,
+)
+
+
+class ToolCatalogTests(unittest.TestCase):
+    def test_default_catalogue_has_unique_tool_ids(self):
+        catalog = ToolCatalog()
+        ids = [tool.tool_id for tool in catalog.list_tools()]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertIn("gns3", ids)
+        self.assertIn("packet-tracer", ids)
+
+    def test_unknown_tool_is_rejected(self):
+        with self.assertRaises(ValueError):
+            ToolCatalog().get("not-a-tool")
+
+    def test_duplicate_ids_are_rejected(self):
+        spec = ToolSpec("git", "Git", "dev", "git", "Git")
+        with self.assertRaises(ValueError):
+            ToolCatalog((spec, spec))
+
+    def test_detection_reports_missing_tool_without_failing_catalogue(self):
+        catalog = ToolCatalog((ToolSpec("editor", "Editor", "editor", "not-installed", "Test"),))
+        with patch("core.shutil.which", return_value=None):
+            status = catalog.detect("editor")
+        self.assertFalse(status.available)
+        self.assertIsNone(status.resolved_executable)
+
+
+class ProjectPathTests(unittest.TestCase):
+    def test_resolves_existing_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            self.assertEqual(validate_project_directory(directory), Path(directory).resolve())
+
+    def test_rejects_missing_directory(self):
+        with self.assertRaises(ValueError):
+            validate_project_directory("/path/that/does/not/exist/phoenix")
+
+    def test_rejects_file_as_project(self):
+        with tempfile.NamedTemporaryFile() as file_handle:
+            with self.assertRaises(ValueError):
+                validate_project_directory(file_handle.name)
+
+    def test_rejects_empty_path(self):
+        with self.assertRaises(ValueError):
+            validate_project_directory("")
+
+
+class LaunchPreparationTests(unittest.TestCase):
+    def test_editor_receives_project_as_separate_argument(self):
+        spec = ToolSpec("editor", "Editor", "editor", "editor", "Test", True)
+        with tempfile.TemporaryDirectory() as directory:
+            argv, cwd = build_launch_command(spec, "/usr/bin/editor", directory)
+        self.assertEqual(argv, ["/usr/bin/editor", str(Path(directory).resolve())])
+        self.assertIsNone(cwd)
+
+    def test_terminal_uses_project_as_working_directory(self):
+        spec = ToolSpec("terminal", "Terminal", "terminal", "terminal", "Test", uses_project_as_cwd=True)
+        with tempfile.TemporaryDirectory() as directory:
+            argv, cwd = build_launch_command(spec, "/usr/bin/terminal", directory)
+        self.assertEqual(argv, ["/usr/bin/terminal"])
+        self.assertEqual(cwd, Path(directory).resolve())
+
+    def test_invalid_project_is_rejected_before_launch(self):
+        spec = ToolSpec("editor", "Editor", "editor", "editor", "Test", True)
+        with self.assertRaises(ValueError):
+            build_launch_command(spec, "/usr/bin/editor", "/missing/phoenix-project")
+
+    def test_launch_uses_argument_list_and_disables_shell(self):
+        spec = ToolSpec("editor", "Editor", "editor", "editor", "Test", True)
+        with tempfile.TemporaryDirectory() as directory:
+            with patch("core.shutil.which", return_value="/usr/bin/editor"):
+                popen = unittest.mock.Mock(return_value="process")
+                process = launch_tool(spec, directory, popen=popen)
+        self.assertEqual(process, "process")
+        args, kwargs = popen.call_args
+        self.assertEqual(args[0], ["/usr/bin/editor", str(Path(directory).resolve())])
+        self.assertIs(kwargs["shell"], False)
+        self.assertIs(kwargs["close_fds"], True)
+
+    def test_missing_executable_never_invokes_process_launcher(self):
+        spec = ToolSpec("editor", "Editor", "editor", "missing-editor", "Test")
+        popen = unittest.mock.Mock()
+        with patch("core.shutil.which", return_value=None):
+            with self.assertRaises(FileNotFoundError):
+                launch_tool(spec, popen=popen)
+        popen.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()
