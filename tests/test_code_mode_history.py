@@ -1,7 +1,10 @@
 from pathlib import Path
 import json
+import sys
 import tempfile
 import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "applications" / "phoenix-code-mode"))
 
 from history import ProjectHistory
 
