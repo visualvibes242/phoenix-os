@@ -103,6 +103,37 @@ class GamingModeCoreTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             self.assertIsNone(core.read_temperature_celsius(directory))
 
+    def test_process_stat_handles_parentheses_in_command_name(self):
+        stat = "321 (game (renderer)) S 100 0 0 0 0 0 0 0 0 0 12 3 0 0 20 0 2 0 98765 0"
+        parsed = core.parse_process_stat(stat)
+        self.assertEqual(parsed["pid"], 321)
+        self.assertEqual(parsed["name"], "game (renderer)")
+        self.assertEqual(parsed["ppid"], 100)
+        self.assertEqual(parsed["starttime"], 98765)
+
+    def test_process_tree_tracks_descendants(self):
+        snapshot = {
+            10: {"pid": 10, "ppid": 1, "name": "launcher", "state": "S", "starttime": 100},
+            11: {"pid": 11, "ppid": 10, "name": "wrapper", "state": "S", "starttime": 110},
+            12: {"pid": 12, "ppid": 11, "name": "game", "state": "R", "starttime": 120},
+            20: {"pid": 20, "ppid": 1, "name": "other", "state": "S", "starttime": 200},
+        }
+        tracked, details = core.collect_process_tree(snapshot, 10)
+        self.assertEqual(set(tracked), {10, 11, 12})
+        self.assertEqual([item["name"] for item in details], ["launcher", "wrapper", "game"])
+
+    def test_process_tree_retains_reparented_child_and_rejects_pid_reuse(self):
+        snapshot = {
+            12: {"pid": 12, "ppid": 1, "name": "game", "state": "R", "starttime": 120},
+            13: {"pid": 13, "ppid": 1, "name": "new-process", "state": "S", "starttime": 999},
+        }
+        tracked, details = core.collect_process_tree(snapshot, 10, {12: 120, 13: 130})
+        self.assertEqual(tracked, {12: 120})
+        self.assertEqual([item["name"] for item in details], ["game"])
+
+    def test_process_stat_rejects_malformed_input(self):
+        with self.assertRaises(ValueError):
+            core.parse_process_stat("not a process stat")
     def test_config_path_respects_xdg(self):
         self.assertEqual(
             core.config_path_from_env({"XDG_CONFIG_HOME": "/tmp/config"}),
