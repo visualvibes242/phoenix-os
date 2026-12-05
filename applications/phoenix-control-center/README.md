@@ -19,6 +19,7 @@ The display subsystem's staged design and safety boundaries are documented in [P
 - Audio state and commands use the current user's PulseAudio-compatible `pactl` interface, normally provided by PipeWire's PulseAudio compatibility service.
 - **Display:** reads X11/RandR output and backlight inventory; offers early resolution, refresh-rate and orientation changes with a 15-second confirmation and independent rollback helper.
 - **Brightness:** lists detected backlight devices and offers an explicit Apply action from 5–100% only when the current session has write access and brightnessctl is available.
+- **Screen Cropper:** accepts a proposed rectangle and checks its bounds, remaining margins and retained area without modifying the display.
 
 ## Safety boundaries
 
@@ -42,7 +43,7 @@ The display subsystem's staged design and safety boundaries are documented in [P
 - Choosing among multiple Bluetooth adapters or managing pairings/devices.
 - Audio profiles, per-channel balance, equalizer, effects, audio routing and advanced PipeWire graph editing.
 - Brightness support is conditional: it requires a detected sysfs backlight, brightnessctl, and write permission for the logged-in user. Unsupported or read-only devices remain read-only; Phoenix does not use sudo or a privileged helper. Hardware behavior still needs runtime validation.
-- Screen Cropper and display-layout profiles.
+- Screen Cropper currently performs geometry analysis only; physical cropping and display-layout profiles remain unimplemented.
 - Game Mode and power-profile integration.
 - Side-panel behavior, global shortcut and XFCE panel integration.
 - A Phoenix privileged D-Bus service; no such service should be added until a concrete privileged use case and threat model are reviewed.
