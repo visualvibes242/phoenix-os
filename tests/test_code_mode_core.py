@@ -16,6 +16,8 @@ from core import (
     WorkspaceSpec,
     analyze_project_directory,
     inspect_project_environment,
+    build_preparation_actions,
+    start_preparation,
     build_launch_command,
     launch_tool,
     validate_project_directory,
@@ -245,6 +247,81 @@ class ProjectEnvironmentTests(unittest.TestCase):
         self.assertEqual(result.recommendations, (
             "Aucun manifeste Python ou Node.js reconnu ; aucune préparation proposée.",
         ))
+
+
+class ProjectPreparationTests(unittest.TestCase):
+    def test_python_environment_creation_is_proposed_but_not_executed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "requirements.txt").touch()
+            actions = build_preparation_actions(root)
+        self.assertEqual([item.action_id for item in actions], ["python-venv"])
+        self.assertIn("-m", actions[0].command)
+        self.assertIn("venv", actions[0].command)
+
+    def test_python_requirements_install_requires_existing_venv_and_binary_wheels(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "requirements.txt").touch()
+            (root / ".venv" / "bin").mkdir(parents=True)
+            (root / ".venv" / "bin" / "python").touch()
+            actions = build_preparation_actions(root)
+        self.assertEqual([item.action_id for item in actions], ["python-requirements"])
+        self.assertIn("--only-binary=:all:", actions[0].command)
+
+    def test_node_install_requires_manifest_lockfile_and_absent_modules(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "package.json").touch()
+            (root / "package-lock.json").touch()
+            with patch("core.shutil.which", return_value="/usr/bin/npm"):
+                actions = build_preparation_actions(root)
+        self.assertEqual([item.action_id for item in actions], ["node-npm-ci"])
+        self.assertEqual(actions[0].command[-2:], ("ci", "--ignore-scripts"))
+
+    def test_node_install_is_not_proposed_without_lockfile(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "package.json").touch()
+            with patch("core.shutil.which", return_value="/usr/bin/npm"):
+                self.assertEqual(build_preparation_actions(root), ())
+
+    def test_start_rejects_forged_command(self):
+        from core import PreparationAction
+        with tempfile.TemporaryDirectory() as directory:
+            action = PreparationAction(
+                "python-venv", "Bad command", ("sh", "-c", "touch compromised"),
+                Path(directory), "not allowed",
+            )
+            with patch.dict("os.environ", {"XDG_STATE_HOME": directory}):
+                with self.assertRaises(ValueError):
+                    start_preparation(action)
+
+    def test_start_creates_private_log_and_uses_no_shell(self):
+        from core import PreparationAction
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "pyproject.toml").touch()
+            action = build_preparation_actions(root)[0]
+            fake_process = unittest.mock.Mock()
+            fake_process.poll.return_value = None
+            with patch.dict("os.environ", {"XDG_STATE_HOME": str(root / "state")}):
+                with patch("core.subprocess.Popen", return_value=fake_process) as popen:
+                    running = start_preparation(action)
+            self.assertTrue(running.log_path.is_file())
+            self.assertEqual(running.log_path.stat().st_mode & 0o777, 0o600)
+            self.assertIs(popen.call_args.kwargs["shell"], False)
+            self.assertEqual(popen.call_args.kwargs["stdin"], -3)
+            running.log_handle.close()
+
+    def test_cancel_requests_process_termination(self):
+        from core import PreparationProcess
+        process = unittest.mock.Mock()
+        process.poll.return_value = None
+        handle = unittest.mock.Mock()
+        running = PreparationProcess(process, Path("/tmp/unused"), handle)
+        running.cancel()
+        process.terminate.assert_called_once_with()
 
 
 if __name__ == "__main__":
