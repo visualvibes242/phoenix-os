@@ -536,6 +536,7 @@ class GamingMode(Gtk.Application):
             self.session_profile = None
             self.steam_game_seen = False
             self.launcher_finished_at = None
+            self._refresh_performance_capabilities()
             return GLib.SOURCE_REMOVE
         else:
             self.widgets["activity"].set_text("Activité : attente du premier relevé de processus…")
