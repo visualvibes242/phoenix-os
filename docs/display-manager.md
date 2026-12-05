@@ -18,7 +18,7 @@ The user has 15 seconds to choose **Keep this display** or **Revert now**. If th
 - Brightness can be changed only when a detected sysfs backlight is writable by the logged-in user and `brightnessctl` is installed. The UI requires an explicit Apply action and restricts the range to 5–100% to reduce the risk of accidentally making the panel unusably dark.
 - The backend rechecks the device path and write permission immediately before every change, invokes `brightnessctl` with an argument array (no shell), and never requests sudo or uses a custom privileged helper.
 - A failed permission check leaves the device read-only. The presence of a backlight device alone does not imply that brightness control is available.
-- Screen Cropper currently validates geometry only; no crop is applied. A VM can test input validation and layout analysis but cannot prove that a physical panel can hide a damaged region.
+- Screen Cropper validates geometry and renders a schematic preview only; no crop is applied. A VM can test input validation and preview layout but cannot prove that a physical panel can hide a damaged region.
 
 ## Planned phases
 
