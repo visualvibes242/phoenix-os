@@ -23,11 +23,18 @@ The Live image configures `Super+G` (Windows key + G) in the XFCE keyboard-short
 - MangoHud metrics depend on graphics API, driver and game. Not every title exposes every metric.
 - Feral GameMode is optional. If requested but not installed, launch is refused with an explanatory message.
 
+## Fullscreen-aware focus
+
+- An optional second notification mode activates XFCE Do Not Disturb only while the active X11 window is marked fullscreen and its `_NET_WM_PID` exactly matches a currently tracked game process. The session-wide and fullscreen-only modes are mutually exclusive.
+- On leaving that fullscreen state, Phoenix attempts to restore the previous notification preference. If the user turns Do Not Disturb off manually during the fullscreen period, the existing controller preserves that choice.
+- Detection depends on X11/EWMH support and the window manager publishing a usable PID. Missing metadata or Wayland sessions fail closed: Phoenix does not infer fullscreen from window size and does not enable focus.
+- This iteration does not alter XFCE compositing, animation, resolution, or graphics settings. Those changes need separate hardware/session testing before automation.
+
 ## Safety and scope
 
 - No root access, shell, CPU governor changes, process-priority changes or system-service changes. The optional notification focus changes only the current user's XFCE notification preference and attempts to restore it safely.
 - No background processes are killed.
-- Notification focus is optional and unchecked by default. If explicitly enabled before launch, Phoenix uses XFCE Notifyd's `/do-not-disturb` setting for the game session, then restores the previous value when the session ends or the Gaming Mode window closes. If DND was already enabled, Phoenix leaves it enabled. If the user turns DND off during the session, Phoenix does not turn it back on. DND can hide notification banners broadly; Phoenix does not filter individual apps or guarantee that urgent alerts bypass DND. Notification history remains the place to review suppressed banners. If immediate banners from important apps are essential, leave this option disabled.
+- Notification focus is optional and unchecked by default. The session-wide mode uses XFCE Notifyd's `/do-not-disturb` setting for the game session; the fullscreen-only mode toggles it only on game fullscreen transitions. Both attempt to restore the previous value when appropriate or when Gaming Mode closes. If DND was already enabled, Phoenix leaves it enabled. If the user turns DND off during the session, Phoenix does not turn it back on. DND can hide notification banners broadly; Phoenix does not filter individual apps or guarantee that urgent alerts bypass DND. Notification history remains the place to review suppressed banners. If immediate banners from important apps are essential, leave this option disabled.
 - The launcher process may exit while a child game remains open; the UI explicitly reports this limitation.
 - No FPS or performance improvement is promised.
 
