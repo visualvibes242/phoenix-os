@@ -741,6 +741,55 @@ class CpuGovernorSession:
     def has_pending_session(self):
         return self.state_path.exists()
 
+
+    def inspect_pending_session(self):
+        """Inspect a saved transaction without changing CPU settings or state files."""
+        if not self.state_path.exists():
+            return {"status": "none", "entries": [], "restorable": 0,
+                    "already_original": 0, "conflicts": []}
+        try:
+            state = json.loads(self.state_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return {"status": "invalid", "entries": [], "restorable": 0,
+                    "already_original": 0, "conflicts": []}
+        if (not isinstance(state, dict) or state.get("version") != 1
+                or state.get("backend") != "cpufreq"
+                or not isinstance(state.get("entries"), list)
+                or not state["entries"]):
+            return {"status": "invalid", "entries": [], "restorable": 0,
+                    "already_original": 0, "conflicts": []}
+        inspected, conflicts = [], []
+        restorable = already_original = 0
+        for entry in state["entries"]:
+            if not isinstance(entry, dict):
+                conflicts.append("entrée-invalide")
+                continue
+            cpu, original, target = entry.get("cpu"), entry.get("original"), entry.get("target")
+            if original not in PERFORMANCE_GOVERNORS or target not in PERFORMANCE_GOVERNORS:
+                conflicts.append(str(cpu))
+                continue
+            try:
+                current = self._governor_path(cpu).read_text(encoding="ascii").strip()
+            except (OSError, ValueError):
+                conflicts.append(str(cpu))
+                inspected.append({"cpu": str(cpu), "state": "unavailable"})
+                continue
+            if current == target:
+                restorable += 1
+                item_state = "phoenix-value"
+            elif current == original:
+                already_original += 1
+                item_state = "already-original"
+            else:
+                conflicts.append(cpu)
+                item_state = "external-change"
+            inspected.append({"cpu": cpu, "state": item_state})
+        status = ("needs-review" if conflicts else
+                  "recovery-available" if restorable else "already-restored")
+        return {"status": status, "entries": inspected,
+                "restorable": restorable, "already_original": already_original,
+                "conflicts": conflicts}
+
     def apply(self, profile_id):
         if profile_id not in PERFORMANCE_PROFILES:
             raise ValueError("Profil de performances inconnu.")
