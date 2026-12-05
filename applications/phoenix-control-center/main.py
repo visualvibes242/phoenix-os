@@ -40,6 +40,9 @@ class PhoenixControlCenter(Gtk.Application):
         self._audio_update_source = None
         self._building_audio_ui = False
         self.display_widgets = {}
+        self.display_choices = []
+        self.display_outputs = []
+        self._building_display_ui = False
 
     def do_activate(self):
         window = Gtk.ApplicationWindow(application=self)
@@ -201,6 +204,45 @@ class PhoenixControlCenter(Gtk.Application):
         self.display_widgets["backlights"] = Gtk.Box(
             orientation=Gtk.Orientation.VERTICAL, spacing=6
         )
+
+        output_label = Gtk.Label(label="Display", xalign=0)
+        output_label.add_css_class("subtitle")
+        card.append(output_label)
+        self.display_widgets["output_model"] = Gtk.StringList.new([])
+        self.display_widgets["output_dropdown"] = Gtk.DropDown(
+            model=self.display_widgets["output_model"]
+        )
+        self.display_widgets["output_dropdown"].connect(
+            "notify::selected", self._on_display_output_selected
+        )
+        card.append(self.display_widgets["output_dropdown"])
+
+        mode_label = Gtk.Label(label="Resolution / refresh rate", xalign=0)
+        mode_label.add_css_class("subtitle")
+        card.append(mode_label)
+        self.display_widgets["mode_model"] = Gtk.StringList.new([])
+        self.display_widgets["mode_dropdown"] = Gtk.DropDown(
+            model=self.display_widgets["mode_model"]
+        )
+        card.append(self.display_widgets["mode_dropdown"])
+
+        rotation_label = Gtk.Label(label="Orientation", xalign=0)
+        rotation_label.add_css_class("subtitle")
+        card.append(rotation_label)
+        self.display_widgets["rotation_model"] = Gtk.StringList.new(
+            ["Normal", "Left", "Right", "Inverted"]
+        )
+        self.display_widgets["rotation_dropdown"] = Gtk.DropDown(
+            model=self.display_widgets["rotation_model"]
+        )
+        card.append(self.display_widgets["rotation_dropdown"])
+
+        apply_button = Gtk.Button(label="Apply with automatic rollback")
+        apply_button.add_css_class("suggested-action")
+        apply_button.set_halign(Gtk.Align.START)
+        apply_button.connect("clicked", self._apply_display_change)
+        self.display_widgets["apply_button"] = apply_button
+        card.append(apply_button)
         card.append(self.display_widgets["outputs"])
         card.append(self.display_widgets["backlights"])
 
@@ -210,43 +252,39 @@ class PhoenixControlCenter(Gtk.Application):
             self.status_labels["display"].set_text(
                 f"Unavailable: {display.get('error', 'unknown error')}"
             )
+            self.display_widgets["apply_button"].set_sensitive(False)
             return
-        outputs = display.get("outputs", [])
-        if outputs:
-            summaries = []
-            for output in outputs:
-                mode = output["current_mode"] or "No active mode"
-                primary = " · Primary" if output["primary"] else ""
-                available = []
-                for item in output["modes"]:
-                    rates = [
-                        f"{rate['hz']:g} Hz"
-                        + ("*" if rate["current"] else "")
-                        + ("+" if rate["preferred"] else "")
-                        for rate in item["refresh_rates"]
-                    ]
-                    rate_text = f" ({', '.join(rates)})" if rates else ""
-                    available.append(f"{item['resolution']}{rate_text}")
-                mode_summary = "; ".join(available[:8])
-                if len(available) > 8:
-                    mode_summary += f"; +{len(available) - 8} more"
-                summaries.append(
-                    f"{output['name']} · {mode} · {output['geometry']}{primary}\n"
-                    f"Modes: {mode_summary or 'not reported'}"
-                )
-            self.status_labels["display"].set_text(
-                f"{len(outputs)} connected display(s) · X11 RandR"
-            )
-        else:
-            summaries = ["No connected display reported by XRandR."]
-            self.status_labels["display"].set_text("No connected display detected")
+        self.display_outputs = display.get("outputs", [])
+        self.status_labels["display"].set_text(
+            f"{len(self.display_outputs)} connected display(s) · X11 RandR"
+            if self.display_outputs else "No connected display detected"
+        )
+
+        output_model = self.display_widgets["output_model"]
+        self._building_display_ui = True
+        output_model.splice(
+            0, output_model.get_n_items(),
+            [item["name"] for item in self.display_outputs],
+        )
+        selected = next(
+            (i for i, item in enumerate(self.display_outputs) if item["primary"]),
+            0 if self.display_outputs else Gtk.INVALID_LIST_POSITION,
+        )
+        self.display_widgets["output_dropdown"].set_selected(selected)
+        self._building_display_ui = False
+        self._populate_display_modes()
 
         outputs_box = self.display_widgets["outputs"]
         while child := outputs_box.get_first_child():
             outputs_box.remove(child)
-        for summary in summaries:
-            label = Gtk.Label(label=summary, xalign=0, wrap=True)
-            outputs_box.append(label)
+        for output in self.display_outputs:
+            primary = " · Primary" if output["primary"] else ""
+            outputs_box.append(Gtk.Label(
+                label=f"{output['name']} · {output['current_mode'] or 'No active mode'} · "
+                      f"{output['geometry']}{primary} · {output.get('rotation', 'normal')}",
+                xalign=0,
+                wrap=True,
+            ))
 
         backlights_box = self.display_widgets["backlights"]
         while child := backlights_box.get_first_child():
@@ -266,6 +304,121 @@ class PhoenixControlCenter(Gtk.Application):
                 xalign=0,
                 wrap=True,
             ))
+
+    def _selected_display(self):
+        index = self.display_widgets["output_dropdown"].get_selected()
+        return self.display_outputs[index] if index < len(self.display_outputs) else None
+
+    def _populate_display_modes(self):
+        output = self._selected_display()
+        self.display_choices = []
+        labels = []
+        if output:
+            for mode in output["modes"]:
+                if mode["refresh_rates"]:
+                    for rate in mode["refresh_rates"]:
+                        labels.append(f"{mode['resolution']} · {rate['hz']:g} Hz")
+                        self.display_choices.append({
+                            "resolution": mode["resolution"],
+                            "rate": rate["hz"],
+                        })
+                else:
+                    labels.append(mode["resolution"])
+                    self.display_choices.append({
+                        "resolution": mode["resolution"], "rate": None,
+                    })
+
+        self._building_display_ui = True
+        model = self.display_widgets["mode_model"]
+        model.splice(0, model.get_n_items(), labels)
+        selected_mode = 0
+        if output and self.display_choices:
+            selected_mode = next(
+                (
+                    i for i, choice in enumerate(self.display_choices)
+                    if choice["resolution"] == output["current_mode"]
+                    and (
+                        choice["rate"] is None
+                        or output.get("current_refresh") is not None
+                        and abs(choice["rate"] - output["current_refresh"]) < 0.02
+                    )
+                ),
+                0,
+            )
+        self.display_widgets["mode_dropdown"].set_selected(
+            selected_mode if self.display_choices else Gtk.INVALID_LIST_POSITION
+        )
+        rotation_names = ["normal", "left", "right", "inverted"]
+        rotation = output.get("rotation", "normal") if output else "normal"
+        self.display_widgets["rotation_dropdown"].set_selected(
+            rotation_names.index(rotation) if rotation in rotation_names else 0
+        )
+        self.display_widgets["apply_button"].set_sensitive(bool(output and self.display_choices))
+        self._building_display_ui = False
+
+    def _on_display_output_selected(self, _dropdown, _property):
+        if not self._building_display_ui:
+            self._populate_display_modes()
+
+    def _apply_display_change(self, _button):
+        output = self._selected_display()
+        mode_index = self.display_widgets["mode_dropdown"].get_selected()
+        rotation_index = self.display_widgets["rotation_dropdown"].get_selected()
+        if not output or mode_index >= len(self.display_choices):
+            return
+        choice = self.display_choices[mode_index]
+        rotations = ["normal", "left", "right", "inverted"]
+        rotation = rotations[rotation_index] if rotation_index < len(rotations) else "normal"
+        result = backend.begin_display_change(
+            output["name"], choice["resolution"], choice["rate"], rotation
+        )
+        if not result.get("ok"):
+            self._show_error(
+                "Display change was not applied",
+                result.get("error", "Unknown error"),
+            )
+            self._refresh_display_status()
+            return
+        if result.get("unchanged"):
+            return
+        self.pending_display_token = result["token"]
+        dialog = Gtk.AlertDialog()
+        dialog.set_message("Is the display still usable?")
+        dialog.set_detail(
+            "Phoenix will restore the previous display settings automatically in "
+            f"{result['timeout_seconds']} seconds. Choose Keep only if the picture "
+            "is clear and usable. If you do nothing or close this window, it will revert."
+        )
+        dialog.set_buttons(["Revert now", "Keep this display"])
+        dialog.set_cancel_button(0)
+        dialog.set_default_button(0)
+        dialog.set_modal(True)
+        dialog.choose(
+            self.window, None, self._on_display_confirmation,
+            self.pending_display_token,
+        )
+
+    def _on_display_confirmation(self, dialog, result, token):
+        try:
+            choice = dialog.choose_finish(result)
+        except GLib.Error:
+            return
+        keep = choice == 1
+        outcome = backend.resolve_display_change(token, keep)
+        if not outcome.get("ok"):
+            self._show_error(
+                "Display confirmation expired",
+                outcome.get("error", "The previous layout is being restored."),
+            )
+        elif keep:
+            self.status_labels["display"].set_text("Display layout confirmed")
+        else:
+            self.status_labels["display"].set_text("Restoring previous display layout…")
+            GLib.timeout_add(500, self._refresh_display_after_rollback)
+
+    def _refresh_display_after_rollback(self):
+        self._refresh_display_status()
+        return GLib.SOURCE_REMOVE
 
     def _build_audio_controls(self, card):
         self._building_audio_ui = True
