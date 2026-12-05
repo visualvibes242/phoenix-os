@@ -652,18 +652,17 @@ def build_performance_plan(profile_id, capabilities):
     actions = []
     warnings = []
     if backend == "power-profiles-daemon":
-        if capabilities.get("power_profiles", {}).get("available"):
+        power_profiles = capabilities.get("power_profiles", {})
+        current = power_profiles.get("current")
+        if power_profiles.get("available") and current is not None:
             target = {"balanced": "balanced", "performance": "performance",
                       "economy": "power-saver"}[profile_id]
             actions.append({
                 "backend": backend, "operation": "select-profile",
                 "target": target, "requires_confirmation": True,
             })
-            current = capabilities.get("power_profiles", {}).get("current")
-            if current is None:
-                warnings.append("Profil énergétique actuel non vérifié.")
         else:
-            warnings.append("Power Profiles Daemon annoncé mais non vérifiable.")
+            warnings.append("Power Profiles Daemon présent mais état actif non vérifié ; aucune action proposée.")
     elif backend == "cpufreq":
         writable = [cpu for cpu in capabilities.get("cpufreq", [])
                     if cpu.get("writable")]
