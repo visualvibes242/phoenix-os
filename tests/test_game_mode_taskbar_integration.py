@@ -45,6 +45,16 @@ class GamingModeTaskbarIntegrationTests(unittest.TestCase):
         self.assertIn('#202630', source)
         self.assertIn('#F08A36', source)
 
+    def test_confirmation_dialogs_share_native_styling_and_explicit_cancel(self):
+        source = (ROOT / "applications/phoenix-game-mode/main.py").read_text(encoding="utf-8")
+        self.assertIn("def _present_confirmation(", source)
+        self.assertIn('dialog.set_title("Phoenix OS · Confirmation")', source)
+        self.assertIn('dialog.add_button("Annuler", Gtk.ResponseType.CANCEL)', source)
+        self.assertIn('confirm.add_css_class("suggested-action")', source)
+        self.assertIn("def _set_status(self, message, tone=", source)
+        for tone in ("status-info", "status-success", "status-warning", "status-error"):
+            self.assertIn(tone, source)
+
     def test_live_image_uses_same_control_center_source(self):
         self.assertEqual(
             CONTROL_CENTER.read_text(encoding="utf-8"),
