@@ -15,7 +15,11 @@ window { background: #15191F; color: #E8EDF3; }
 headerbar { background: #202630; border: 0; }
 .title-label { color: #E8EDF3; font-weight: 700; }
 .subtitle { color: #AAB5C2; }
-.card { background: #202630; border: 1px solid #303B49; border-radius: 12px; padding: 14px; }
+.card { background: #202630; border: 1px solid #303B49; border-radius: 10px; padding: 14px; }
+.control-tile { padding: 12px; border-radius: 9px; }
+.control-grid { border-spacing: 10px; }
+.control-tile button { min-height: 34px; padding: 4px 12px; }
+.section-heading { color: #E8EDF3; font-weight: 650; margin-top: 4px; }
 .card-title { color: #E8EDF3; font-weight: 600; }
 .status { color: #D8B66A; font-size: 0.85em; }
 button { min-height: 36px; }
@@ -144,7 +148,7 @@ class PhoenixControlCenter(Gtk.Application):
 
     def _quick_controls_page(self):
         scroll, page = self._page()
-        heading = Gtk.Label(label="Quick system controls", xalign=0)
+        heading = Gtk.Label(label="Quick controls", xalign=0)
         heading.add_css_class("title-label")
         page.append(heading)
 
@@ -153,52 +157,65 @@ class PhoenixControlCenter(Gtk.Application):
         refresh.connect("clicked", lambda _button: self.refresh_status())
         page.append(refresh)
 
-        page.append(self._card(
-            "network", "Network",
-            "NetworkManager connection state and Wi-Fi radio status.",
-            "Reading NetworkManager…",
-        ))
+        # Two compact, equal-width tiles for the most frequently used radios.
+        grid = Gtk.Grid()
+        grid.add_css_class("control-grid")
+        grid.set_column_homogeneous(True)
+        grid.set_row_homogeneous(False)
+        grid.set_hexpand(True)
+
+        network_card = self._card(
+            "network", "Wi-Fi", "NetworkManager radio and connection state.",
+            "Reading network status…",
+        )
+        network_card.add_css_class("control-tile")
         wifi_button = Gtk.Button(label="Wi-Fi")
         wifi_button.set_halign(Gtk.Align.START)
         wifi_button.connect("clicked", self._request_wifi_toggle)
         self.action_buttons["wifi"] = wifi_button
-        page.append(wifi_button)
+        network_card.append(wifi_button)
+        grid.attach(network_card, 0, 0, 1, 1)
 
-        page.append(self._card(
-            "bluetooth", "Bluetooth",
-            "BlueZ adapter availability and power state.",
-            "Reading BlueZ…",
-        ))
+        bluetooth_card = self._card(
+            "bluetooth", "Bluetooth", "BlueZ adapter and power state.",
+            "Reading Bluetooth status…",
+        )
+        bluetooth_card.add_css_class("control-tile")
         bluetooth_button = Gtk.Button(label="Bluetooth")
         bluetooth_button.set_halign(Gtk.Align.START)
         bluetooth_button.connect("clicked", self._request_bluetooth_toggle)
         self.action_buttons["bluetooth"] = bluetooth_button
-        page.append(bluetooth_button)
+        bluetooth_card.append(bluetooth_button)
+        grid.attach(bluetooth_card, 1, 0, 1, 1)
+        page.append(grid)
 
+        audio_heading = Gtk.Label(label="Audio", xalign=0)
+        audio_heading.add_css_class("section-heading")
+        page.append(audio_heading)
         audio_card = self._card(
-            "audio", "Audio",
-            "Output, microphone and per-application playback controls.",
+            "audio", "Sound devices", "Output, microphone and per-application playback.",
             "Reading PipeWire audio devices…",
         )
         page.append(audio_card)
         self._build_audio_controls(audio_card)
 
+        display_heading = Gtk.Label(label="Display", xalign=0)
+        display_heading.add_css_class("section-heading")
+        page.append(display_heading)
         display_card = self._card(
-            "display", "Display",
+            "display", "Screens and brightness",
             "Connected screens, available modes and detected backlight devices.",
             "Reading X11 display configuration…",
         )
         page.append(display_card)
         self._build_display_controls(display_card)
         page.append(Gtk.Label(
-            label="Brightness can be applied only when the detected backlight is writable by this user session. The slider never goes below 5%. No administrator privilege is requested.",
+            label="Brightness is available only when a detected backlight is writable by this user session. The slider never goes below 5%; no administrator privilege is requested.",
             wrap=True,
             xalign=0,
         ))
         note = Gtk.Label(
-            label="Wi-Fi and Bluetooth changes require confirmation. "
-                  "Audio controls apply to your current user session; Phoenix "
-                  "does not use sudo or a privileged shell.",
+            label="Wi-Fi and Bluetooth changes require confirmation. Audio and display controls apply to the current user session; Phoenix does not use sudo or a privileged shell.",
             wrap=True,
             xalign=0,
         )
