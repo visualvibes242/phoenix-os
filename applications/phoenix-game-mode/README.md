@@ -23,6 +23,13 @@ The Live image configures `Super+G` (Windows key + G) in the XFCE keyboard-short
 - MangoHud metrics depend on graphics API, driver and game. Not every title exposes every metric.
 - Feral GameMode is optional. If requested but not installed, launch is refused with an explanatory message.
 
+## Performance profiles (advisory prototype)
+
+- The UI exposes three user-selected intentions: Balanced, Performance and Economy. The selection currently lives only for the running app session; it does not change CPU governors, frequencies, process priorities, services, compositor settings or game graphics.
+- The policy engine evaluates the available system temperature reading and RAM pressure. At 85 °C it recommends Economy; at 95 °C it marks the thermal state critical and recommends Economy. At 85% RAM use it warns about memory pressure; at 95% it warns that memory is nearly saturated.
+- The temperature reader reports the highest available thermal-zone/hwmon sensor, which is not guaranteed to be the CPU or GPU sensor. Missing or invalid sensor readings remain unknown; Phoenix does not invent values.
+- These are conservative advisory thresholds, not hardware-enforced thermal limits. The prototype does not automatically switch profiles, throttle hardware, close applications or promise higher FPS. Real thresholds and any future reversible actions require testing on supported hardware first.
+
 ## Fullscreen-aware focus
 
 - An optional second notification mode activates XFCE Do Not Disturb only while the active X11 window is marked fullscreen and its `_NET_WM_PID` belongs to a verified game process. Phoenix requires an exact user-configured executable-name match for a tracked process, then also trusts that process's tracked descendants (for games that delegate rendering to helpers). Explicitly matched Steam-delegated processes are accepted after PID/start-time validation. The launcher alone is not enough; if no executable names are configured or no game process is recognized, fullscreen focus remains inactive. The session-wide and fullscreen-only modes are mutually exclusive.
