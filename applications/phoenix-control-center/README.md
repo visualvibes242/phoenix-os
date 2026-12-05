@@ -19,7 +19,7 @@ The display subsystem's staged design and safety boundaries are documented in [P
 - Audio state and commands use the current user's PulseAudio-compatible `pactl` interface, normally provided by PipeWire's PulseAudio compatibility service.
 - **Display:** reads X11/RandR output and backlight inventory; offers early resolution, refresh-rate and orientation changes with a 15-second confirmation and independent rollback helper.
 - **Brightness:** lists detected backlight devices and offers an explicit Apply action from 5–100% only when the current session has write access and brightnessctl is available.
-- **Screen Cropper:** validates a proposed rectangle and renders a proportional schematic preview. Physical cropping is not implemented. The experimental actuation proposal is an unprivileged X11 dock/mask window with an EWMH work-area reservation; it must pass its own compatibility and failure tests before activation.
+- **Screen Cropper:** validates a proposed rectangle and renders a proportional schematic preview. Physical cropping is not integrated. A standalone experimental script (`screen-mask.py`) tests an unprivileged X11 dock/mask with an EWMH work-area reservation; see [the prototype notes](screen-mask-prototype.md).
 
 ## Safety boundaries
 
@@ -43,14 +43,14 @@ The display subsystem's staged design and safety boundaries are documented in [P
 - Choosing among multiple Bluetooth adapters or managing pairings/devices.
 - Audio profiles, per-channel balance, equalizer, effects, audio routing and advanced PipeWire graph editing.
 - Brightness support is conditional: it requires a detected sysfs backlight, brightnessctl, and write permission for the logged-in user. Unsupported or read-only devices remain read-only; Phoenix does not use sudo or a privileged helper. Hardware behavior still needs runtime validation.
-- Screen Cropper currently performs geometry analysis only; physical cropping and display-layout profiles remain unimplemented.
+- Screen Cropper remains preview-only in the Control Center. The separate Screen Mask script is experimental, is not exposed in the UI, and must pass Xfwm4/X11 compatibility, restoration, fullscreen and session-failure tests before any integration.
 - Game Mode and power-profile integration.
 - Side-panel behavior, global shortcut and XFCE panel integration.
 - A Phoenix privileged D-Bus service; no such service should be added until a concrete privileged use case and threat model are reviewed.
 
 ## Runtime dependencies
 
-The Live image includes `python3-gi`, `gir1.2-gtk-4.0`, `bluez`, `pulseaudio-utils`, NetworkManager and PipeWire with its PulseAudio compatibility service.
+The Live image includes `python3-gi`, `gir1.2-gtk-4.0`, `python3-xlib`, `bluez`, `pulseaudio-utils`, NetworkManager and PipeWire with its PulseAudio compatibility service.
 
 ## Run in a GTK4-capable Debian environment
 
