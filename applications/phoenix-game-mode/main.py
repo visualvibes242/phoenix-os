@@ -246,6 +246,9 @@ class GamingMode(Gtk.Application):
             delegated_matches = core.match_new_user_processes(
                 snapshot, self.process_baseline, profile.get("process_names", []),
                 os.getuid())
+        self.delegated_processes = {
+            item["pid"]: item["starttime"] for item in delegated_matches
+        }
         if matches:
             names = ", ".join(sorted({item["matched_name"] for item in matches}))[:160]
             self.widgets["activity"].set_text(
