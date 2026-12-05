@@ -14,6 +14,15 @@ import subprocess
 import sys
 import time
 
+from screen_mask_core import (
+    build_struts,
+    expected_workarea,
+    parse_active_outputs,
+    validate_band_size,
+    validate_single_output,
+    window_geometry,
+)
+
 try:
     from Xlib import X, Xatom, display
 except ImportError:
@@ -41,7 +50,7 @@ def read_active_outputs() -> list[tuple[int, int, int, int]]:
         )
     except (OSError, subprocess.SubprocessError) as exc:
         raise RuntimeError(f"Impossible de lire les sorties RandR : {exc}") from exc
-    return [tuple(map(int, match)) for match in ACTIVE_MODE_RE.findall(result.stdout)]
+    return parse_active_outputs(result.stdout)
 
 
 def get_cardinals(window, atom, description: str) -> list[int]:
@@ -65,39 +74,6 @@ def workarea_for_desktop(root, atoms, desktop: int) -> tuple[int, int, int, int]
         raise RuntimeError("La propriété _NET_WORKAREA est incomplète.")
     return tuple(values[start : start + 4])
 
-
-def expected_workarea(
-    baseline: tuple[int, int, int, int], edge: str, size: int
-) -> tuple[int, int, int, int]:
-    x, y, width, height = baseline
-    if edge == "left":
-        return x + size, y, width - size, height
-    if edge == "right":
-        return x, y, width - size, height
-    if edge == "top":
-        return x, y + size, width, height - size
-    return x, y, width, height - size
-
-
-def build_struts(edge: str, size: int, width: int, height: int) -> list[int]:
-    # EWMH order: left, right, top, bottom, then the four partial ranges.
-    if edge == "left":
-        return [size, 0, 0, 0, 0, height - 1, 0, 0, 0, 0, 0, 0]
-    if edge == "right":
-        return [0, size, 0, 0, 0, 0, 0, height - 1, 0, 0, 0, 0]
-    if edge == "top":
-        return [0, 0, size, 0, 0, 0, 0, 0, 0, width - 1, 0, 0]
-    return [0, 0, 0, size, 0, 0, 0, 0, 0, 0, 0, width - 1]
-
-
-def window_geometry(edge: str, size: int, width: int, height: int):
-    if edge == "left":
-        return 0, 0, size, height
-    if edge == "right":
-        return width - size, 0, size, height
-    if edge == "top":
-        return 0, 0, width, size
-    return 0, height - size, width, size
 
 
 def parse_args():
@@ -129,17 +105,11 @@ def main() -> int:
         screen = dpy.screen()
         root = screen.root
         width, height = int(screen.width_in_pixels), int(screen.height_in_pixels)
-        if len(outputs) != 1 or outputs[0] != (width, height, 0, 0):
-            raise RuntimeError(
-                "Configuration refusée : une seule sortie active doit couvrir "
-                "exactement tout le bureau X11 depuis (0, 0)."
-            )
-        limit = int((width if args.edge in ("left", "right") else height) * MAX_EDGE_FRACTION)
-        if args.size <= 0 or args.size > limit:
-            raise RuntimeError(
-                f"Taille refusée : choisir entre 1 et {limit} pixels "
-                "(maximum 40 % du bord)."
-            )
+        try:
+            validate_single_output(outputs, width, height)
+            validate_band_size(args.edge, args.size, width, height)
+        except ValueError as exc:
+            raise RuntimeError(str(exc)) from exc
 
         atom_names = (
             "_NET_SUPPORTED",
