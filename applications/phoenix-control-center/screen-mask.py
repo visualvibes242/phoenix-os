@@ -247,6 +247,23 @@ def main() -> int:
                 "Le masque est retiré ; aucune modification n'est conservée."
             )
 
+        # A correct work area is not enough if the WM moved or resized the mask.
+        geometry = window.get_geometry()
+        translated = window.translate_coords(root, 0, 0)
+        actual_geometry = (
+            int(translated.x),
+            int(translated.y),
+            int(geometry.width),
+            int(geometry.height),
+        )
+        expected_geometry = (x, y, win_width, win_height)
+        if actual_geometry != expected_geometry:
+            raise RuntimeError(
+                "Le gestionnaire de fenêtres a déplacé ou redimensionné le masque "
+                f"(attendu {expected_geometry}, obtenu {actual_geometry}). "
+                "Le masque est retiré."
+            )
+
         print(
             f"Screen Mask actif : bord {args.edge}, {args.size}px. "
             "Arrêter avec Ctrl+C pour restaurer la zone de travail."
