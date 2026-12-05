@@ -8,7 +8,8 @@ Phoenix Code Mode est le point d'entrée modulaire des outils de programmation e
 
 - Interface GTK4 avec navigation Vue d'ensemble / Projets / Outils.
 - Historique local des 15 derniers projets, triés par dernière ouverture, avec mémorisation du profil choisi.
-- Six profils intégrés : développement général, Python, Web/Node.js, réseaux-télécommunications, laboratoire GNS3 et création 3D.\n- Création, modification et suppression de profils personnalisés depuis l'interface, avec choix des outils du catalogue et validation des identifiants. Jusqu'à 30 profils personnalisés sont pris en charge.
+- Six profils intégrés : développement général, Python, Web/Node.js, réseaux-télécommunications, laboratoire GNS3 et création 3D.
+- Création, modification et suppression de profils personnalisés depuis l'interface, avec choix des outils du catalogue et validation des identifiants. Jusqu'à 30 profils personnalisés sont pris en charge.
 - Exportation et importation JSON des profils personnalisés depuis l'interface, avec validation du format, des outils et des identifiants ; l'importation est confirmée explicitement, refuse tout conflit et ne remplace jamais les profils existants.
 - Chaque profil affiche uniquement ses outils requis, leur disponibilité locale et les actions d'ouverture compatibles ; choisir un profil ne lance aucun programme.
 - Sélection d'un dossier de projet et analyse locale à la demande.
@@ -22,7 +23,8 @@ Phoenix Code Mode est le point d'entrée modulaire des outils de programmation e
 - Lancement explicite de VS Code, terminal, Wireshark, GNS3, Cisco Packet Tracer et Blender lorsqu'ils sont détectés.
 - Python, Node.js, Git, SSH et Nmap apparaissent comme outils en ligne de commande ; leur orchestration spécialisée viendra plus tard.
 - Les programmes sont lancés avec des arguments séparés, sans shell.
-- Historique des projets stocké dans `project-history.json` sous `$XDG_STATE_HOME/phoenix-code-mode` (ou `~/.local/state/...`), avec écriture atomique et permissions restrictives ; seules les chemins, noms de dossiers, dates et identifiants de profil sont conservés.\n- Définitions des profils personnalisés stockées dans `workspaces.json` sous `$XDG_CONFIG_HOME/phoenix-code-mode` (ou `~/.config/...`), en écriture atomique et permissions `0600`. Les profils intégrés ne sont pas modifiables ni supprimables. Les fichiers exportés sont des JSON autonomes ; ils ne contiennent ni projets ni chemins personnels.
+- Historique des projets stocké dans `project-history.json` sous `$XDG_STATE_HOME/phoenix-code-mode` (ou `~/.local/state/...`), avec écriture atomique et permissions restrictives ; seules les chemins, noms de dossiers, dates et identifiants de profil sont conservés.
+- Définitions des profils personnalisés stockées dans `workspaces.json` sous `$XDG_CONFIG_HOME/phoenix-code-mode` (ou `~/.config/...`), en écriture atomique et permissions `0600`. Les profils intégrés ne sont pas modifiables ni supprimables. Les fichiers exportés sont des JSON autonomes ; ils ne contiennent ni projets ni chemins personnels.
 - Actions sur l'historique : reprendre un projet sans lancer d'outil, retirer une entrée sans supprimer le dossier, exclure un dossier et ses sous-dossiers, puis réautoriser un dossier.
 - Un historique corrompu ou de version inconnue est signalé et conservé sans réécriture automatique.
 - Aucun indexeur, serveur, IDE ou service Code Mode ne démarre avec la session.
