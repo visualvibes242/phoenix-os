@@ -24,6 +24,7 @@ class GamingMode(Gtk.Application):
         self.config = core.load_config(self.config_path)
         self.process = None
         self.widgets = {}
+        self.previous_cpu = None
 
     def do_activate(self):
         window = Gtk.ApplicationWindow(application=self)
@@ -48,6 +49,21 @@ class GamingMode(Gtk.Application):
             xalign=0, wrap=True)
         intro.add_css_class("muted")
         root.append(intro)
+
+        metrics = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        metrics.add_css_class("card")
+        self.widgets["cpu_metric"] = Gtk.Label(label="CPU\\n—", xalign=0)
+        self.widgets["memory_metric"] = Gtk.Label(label="RAM\\n—", xalign=0)
+        self.widgets["temperature_metric"] = Gtk.Label(label="Température\\n—", xalign=0)
+        for metric in ("cpu_metric", "memory_metric", "temperature_metric"):
+            self.widgets[metric].set_hexpand(True)
+            metrics.append(self.widgets[metric])
+        root.append(metrics)
+        self.widgets["metrics_note"] = Gtk.Label(
+            label="Mesures locales du système ; température affichée uniquement si un capteur est exposé.",
+            xalign=0, wrap=True)
+        self.widgets["metrics_note"].add_css_class("muted")
+        root.append(self.widgets["metrics_note"])
 
         card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         card.add_css_class("card")
@@ -103,7 +119,27 @@ class GamingMode(Gtk.Application):
         window.set_child(root)
         window.present()
         self._load_selected_profile()
+        self._refresh_metrics()
+        GLib.timeout_add_seconds(2, self._refresh_metrics)
 
+    def _refresh_metrics(self):
+        try:
+            metrics = core.read_system_metrics(self.previous_cpu)
+            self.previous_cpu = metrics["cpu_counters"]
+            cpu = metrics["cpu_percent"]
+            self.widgets["cpu_metric"].set_text(
+                "CPU\\n" + (str(cpu) + " %" if cpu is not None else "Mesure…"))
+            memory = metrics["memory"]
+            self.widgets["memory_metric"].set_text(
+                "RAM\\n" + "{} / {} Mio ({} %)".format(memory["used_mib"], memory["total_mib"], memory["percent"]))
+            temperature = metrics["temperature_c"]
+            self.widgets["temperature_metric"].set_text(
+                "Température\\n" + ("{} °C".format(temperature) if temperature is not None else "Non disponible"))
+            self.widgets["metrics_note"].set_text(
+                "Mesures locales actualisées toutes les 2 secondes. Température : capteur système disponible uniquement.")
+        except (OSError, ValueError) as error:
+            self.widgets["metrics_note"].set_text("Mesures indisponibles : " + str(error))
+        return GLib.SOURCE_CONTINUE
     def _profile(self):
         index = self.widgets["profile_dropdown"].get_selected()
         return self.config["profiles"][index]
