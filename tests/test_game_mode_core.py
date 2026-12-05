@@ -268,6 +268,21 @@ class GamingModeCoreTests(unittest.TestCase):
         self.assertEqual(focus.restore(), "user-changed")
         self.assertFalse(state["value"])
 
+
+    def test_fullscreen_window_matches_only_tracked_game_pid(self):
+        info = {"pid": 42, "fullscreen": True}
+        self.assertTrue(core.is_game_fullscreen_window(info, {42, 43}))
+        self.assertFalse(core.is_game_fullscreen_window(info, {43}))
+        self.assertFalse(core.is_game_fullscreen_window(
+            {"pid": 42, "fullscreen": False}, {42}))
+
+    def test_fullscreen_window_rejects_missing_or_invalid_pid(self):
+        for info in (None, {}, {"pid": None, "fullscreen": True},
+                     {"pid": True, "fullscreen": True},
+                     {"pid": -1, "fullscreen": True}):
+            with self.subTest(info=info):
+                self.assertFalse(core.is_game_fullscreen_window(info, {1, 42}))
+
     def test_config_path_respects_xdg(self):
         self.assertEqual(
             core.config_path_from_env({"XDG_CONFIG_HOME": "/tmp/config"}),
