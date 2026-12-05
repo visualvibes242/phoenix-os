@@ -14,6 +14,7 @@ on:
   pull_request:
     paths:
       - "applications/phoenix-game-mode/**"
+      - "build/live-image/config/includes.chroot/usr/share/phoenix-game-mode/**"
       - "applications/phoenix-control-center/main.py"
       - "build/live-image/config/includes.chroot/usr/share/phoenix-control-center/main.py"
       - "build/live-image/config/includes.chroot/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml"
