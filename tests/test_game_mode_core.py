@@ -283,6 +283,121 @@ class GamingModeCoreTests(unittest.TestCase):
             with self.subTest(info=info):
                 self.assertFalse(core.is_game_fullscreen_window(info, {1, 42}))
 
+    def test_fullscreen_focus_enables_once_and_restores_on_exit(self):
+        class Focus:
+            def __init__(self):
+                self.calls = []
+            def enable(self):
+                self.calls.append("enable")
+                return "enabled"
+            def restore(self):
+                self.calls.append("restore")
+                return "restored"
+        focus = Focus()
+        window = {"pid": 42, "fullscreen": True}
+        controller = core.FullscreenNotificationFocus(focus, lambda: window)
+        self.assertEqual(controller.update({42}), ("entered", "enabled"))
+        self.assertIsNone(controller.update({42}))
+        self.assertEqual(focus.calls, ["enable"])
+        window["fullscreen"] = False
+        self.assertEqual(controller.update({42}), ("left", "restored"))
+        self.assertFalse(controller.active)
+        self.assertEqual(focus.calls, ["enable", "restore"])
+
+    def test_fullscreen_focus_restores_when_active_window_changes_to_other_pid(self):
+        class Focus:
+            def __init__(self):
+                self.calls = []
+            def enable(self):
+                self.calls.append("enable")
+                return "enabled"
+            def restore(self):
+                self.calls.append("restore")
+                return "restored"
+        focus = Focus()
+        window = {"pid": 42, "fullscreen": True}
+        controller = core.FullscreenNotificationFocus(focus, lambda: window)
+        controller.update({42})
+        window["pid"] = 99
+        self.assertEqual(controller.update({42}), ("left", "restored"))
+        self.assertEqual(focus.calls, ["enable", "restore"])
+
+    def test_fullscreen_focus_fails_closed_when_window_metadata_is_missing(self):
+        class Focus:
+            def __init__(self):
+                self.calls = []
+            def enable(self):
+                self.calls.append("enable")
+                return "enabled"
+            def restore(self):
+                self.calls.append("restore")
+                return "restored"
+        focus = Focus()
+        window = {"pid": 42, "fullscreen": True}
+        controller = core.FullscreenNotificationFocus(focus, lambda: window)
+        controller.update({42})
+        window.clear()
+        self.assertEqual(controller.update({42}), ("left", "restored"))
+        self.assertEqual(focus.calls, ["enable", "restore"])
+
+    def test_fullscreen_focus_reader_exception_fails_closed(self):
+        class Focus:
+            def __init__(self):
+                self.calls = []
+            def enable(self):
+                self.calls.append("enable")
+                return "enabled"
+            def restore(self):
+                self.calls.append("restore")
+                return "restored"
+        focus = Focus()
+        responses = iter([{"pid": 42, "fullscreen": True}, RuntimeError("X11 unavailable")])
+        def reader():
+            value = next(responses)
+            if isinstance(value, Exception):
+                raise value
+            return value
+        controller = core.FullscreenNotificationFocus(focus, reader)
+        controller.update({42})
+        self.assertEqual(controller.update({42}), ("left", "restored"))
+        self.assertEqual(focus.calls, ["enable", "restore"])
+
+    def test_fullscreen_focus_retries_after_enable_error(self):
+        class Focus:
+            def __init__(self):
+                self.calls = 0
+            def enable(self):
+                self.calls += 1
+                if self.calls == 1:
+                    raise RuntimeError("xfconf unavailable")
+                return "enabled"
+            def restore(self):
+                return "restored"
+        focus = Focus()
+        controller = core.FullscreenNotificationFocus(
+            focus, lambda: {"pid": 42, "fullscreen": True})
+        self.assertEqual(controller.update({42}), ("enter-error", "xfconf unavailable"))
+        self.assertEqual(controller.update({42}), ("entered", "enabled"))
+        self.assertEqual(focus.calls, 2)
+
+    def test_fullscreen_focus_stop_restores_and_resets_state(self):
+        class Focus:
+            def __init__(self):
+                self.calls = []
+            def enable(self):
+                self.calls.append("enable")
+                return "enabled"
+            def restore(self):
+                self.calls.append("restore")
+                return "restored"
+        focus = Focus()
+        controller = core.FullscreenNotificationFocus(
+            focus, lambda: {"pid": 42, "fullscreen": True})
+        controller.update({42})
+        self.assertEqual(controller.stop(), "restored")
+        self.assertFalse(controller.active)
+        self.assertEqual(focus.calls, ["enable", "restore"])
+
     def test_config_path_respects_xdg(self):
         self.assertEqual(
             core.config_path_from_env({"XDG_CONFIG_HOME": "/tmp/config"}),
