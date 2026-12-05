@@ -665,24 +665,22 @@ def build_performance_plan(profile_id, capabilities):
         else:
             warnings.append("Power Profiles Daemon présent mais état actif non vérifié ; aucune action proposée.")
     elif backend == "cpufreq":
-        writable = [cpu for cpu in capabilities.get("cpufreq", [])
-                    if cpu.get("writable")]
-        if writable:
-            governor = {"balanced": "schedutil", "performance": "performance",
-                        "economy": "powersave"}[profile_id]
-            supported = [cpu for cpu in writable
-                         if governor in cpu.get("available", [])]
-            if supported:
-                actions.append({
-                    "backend": backend, "operation": "select-governor",
-                    "target": governor,
-                    "cpus": [cpu["cpu"] for cpu in supported],
-                    "requires_confirmation": True,
-                })
-            else:
-                warnings.append("Aucun gouverneur adapté et accessible pour ce profil.")
+        cpus = capabilities.get("cpufreq", [])
+        governor = {"balanced": "schedutil", "performance": "performance",
+                    "economy": "powersave"}[profile_id]
+        if not cpus:
+            warnings.append("Aucune interface cpufreq détectée.")
+        elif any(not cpu.get("writable") for cpu in cpus):
+            warnings.append("Au moins une interface CPU n’est pas accessible en écriture ; application globale refusée.")
+        elif any(governor not in cpu.get("available", []) for cpu in cpus):
+            warnings.append("Le gouverneur demandé n’est pas disponible sur tous les CPU ; application globale refusée.")
         else:
-            warnings.append("Aucun réglage cpufreq accessible en écriture.")
+            actions.append({
+                "backend": backend, "operation": "select-governor",
+                "target": governor,
+                "cpus": [cpu["cpu"] for cpu in cpus],
+                "requires_confirmation": True,
+            })
     else:
         warnings.append("Aucune interface de gestion des performances détectée.")
     if capabilities.get("power_profiles", {}).get("available") and backend == "cpufreq":
