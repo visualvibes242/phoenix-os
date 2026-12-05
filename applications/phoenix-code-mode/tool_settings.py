@@ -91,6 +91,59 @@ class ToolSettingsStore:
             settings[key] = value
         self._write(settings)
 
+    def export_for_profiles(self, workspace_ids: set[str]) -> dict:
+        exported = {}
+        for key, value in self._load().items():
+            workspace_id, tool_id = key.split(":", 1)
+            if workspace_id in workspace_ids:
+                exported.setdefault(workspace_id, {})[tool_id] = {
+                    "arguments": list(value["arguments"]),
+                    "working_directory": value["working_directory"],
+                }
+        return exported
+
+    def preview_import(self, payload: object, workspace_ids: set[str], valid_tool_ids: set[str]) -> dict:
+        if not isinstance(payload, dict):
+            raise ValueError("Réglages exportés invalides")
+        validated = {}
+        for workspace_id, tools in payload.items():
+            self._key(workspace_id, "placeholder")
+            if workspace_id not in workspace_ids or not isinstance(tools, dict):
+                raise ValueError("Réglages associés à un profil absent ou invalides")
+            for tool_id, value in tools.items():
+                key = self._key(workspace_id, tool_id)
+                if tool_id not in valid_tool_ids or not isinstance(value, dict):
+                    raise ValueError(f"Outil inconnu ou réglage invalide : {tool_id}")
+                arguments = value.get("arguments", [])
+                working_directory = value.get("working_directory", "")
+                if not isinstance(arguments, list) or not all(isinstance(arg, str) for arg in arguments):
+                    raise ValueError(f"Arguments invalides pour {tool_id}")
+                if len(arguments) > self.MAX_ARGUMENTS or any(
+                    not arg or len(arg) > self.MAX_ARGUMENT_LENGTH or "\\x00" in arg
+                    for arg in arguments
+                ):
+                    raise ValueError(f"Arguments invalides pour {tool_id}")
+                if not isinstance(working_directory, str):
+                    raise ValueError(f"Dossier de travail invalide pour {tool_id}")
+                checked = self.validate(shlex.join(arguments), working_directory)
+                validated[key] = checked
+        existing = set(self._load())
+        conflicts = existing & set(validated)
+        if conflicts:
+            raise ValueError(
+                "Réglages déjà présents pour : " + ", ".join(sorted(conflicts))
+            )
+        return validated
+
+    def import_validated(self, validated: dict) -> int:
+        settings = self._load()
+        if set(settings) & set(validated):
+            raise ValueError("Des réglages existent déjà ; aucun remplacement effectué")
+        settings.update(validated)
+        if validated:
+            self._write(settings)
+        return len(validated)
+
     def _write(self, settings: dict) -> None:
         directory = self.file_path.parent
         directory.mkdir(parents=True, exist_ok=True, mode=0o700)
