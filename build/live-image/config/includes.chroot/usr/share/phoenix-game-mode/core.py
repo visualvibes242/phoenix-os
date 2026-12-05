@@ -331,7 +331,7 @@ def read_process_snapshot(proc_root="/proc"):
 
 def terminate_process_if_identity(pid, expected_starttime, proc_root="/proc",
                                   pidfd_open=None, pidfd_send_signal=None):
-    """Send SIGTERM only through a pidfd bound to the expected process identity."""
+    """Send SIGTERM only to the verified root process, never to tracked descendants."""
     if not isinstance(pid, int) or pid <= 0 or not isinstance(expected_starttime, int):
         return "invalid-identity"
     pidfd_open = pidfd_open or getattr(os, "pidfd_open", None)
