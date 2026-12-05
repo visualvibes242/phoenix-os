@@ -88,8 +88,8 @@ def validate_project_directory(path: str | Path) -> Path:
     candidate = Path(path).expanduser()
     try:
         resolved = candidate.resolve(strict=True)
-    except (OSError, RuntimeError) as exc:
-        raise ValueError("Project directory does not exist or cannot be be resolved") from exc
+    except (OSError, RuntimeError, ValueError) as exc:
+        raise ValueError("Project directory does not exist or cannot be resolved") from exc
     if not resolved.is_dir():
         raise ValueError("Project path must be a directory")
     return resolved
