@@ -85,8 +85,11 @@ def build_launch_argv(command, use_gamemode=False, use_mangohud=False, which=shu
     if os.path.sep in executable:
         if not os.path.isfile(executable) or not os.access(executable, os.X_OK):
             raise ValueError("Le programme indiqué est introuvable ou non exécutable.")
-    elif which(executable) is None:
-        raise ValueError(f"Commande introuvable : {executable}")
+    else:
+        resolved = which(executable)
+        if resolved is None:
+            raise ValueError(f"Commande introuvable : {executable}")
+        argv[0] = resolved
     if use_mangohud:
         wrapper = which("mangohud")
         if wrapper is None:
