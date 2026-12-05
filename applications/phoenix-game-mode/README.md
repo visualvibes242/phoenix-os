@@ -10,6 +10,10 @@ GTK4 application prototype for managing game launcher profiles on Phoenix OS.
 - Optional `gamemoderun` and `mangohud` wrappers are detected at launch; neither is required.
 - The application tracks the launcher process it started and reports when that process exits.
 
+## Keyboard shortcut
+
+The Live image configures `Super+G` (Windows key + G) in the XFCE keyboard-shortcuts channel to launch `/usr/share/phoenix-game-mode/main.py`. The binding is installed through `/etc/skel` for the Live user profile. It is covered by a configuration test; the actual key event still requires validation in an XFCE session.
+
 ## Compatibility notes
 
 - Steam can be launched with the `steam` command when installed.
@@ -38,7 +42,7 @@ python3 applications/phoenix-game-mode/main.py
 Run core tests:
 
 ```bash
-python3 -m unittest discover -s tests -p "test_game_mode_core.py" -v
+python3 -m unittest discover -s tests -p "test_game_mode_*.py" -v
 ```
 
 GTK runtime and actual game launch behavior must still be validated in the Debian Live VM.
