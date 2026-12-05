@@ -678,6 +678,68 @@ class GamingModeCoreTests(unittest.TestCase):
             self.assertEqual(governor.read_text(encoding="ascii"), "powersave")
 
 
+
+    def test_cpu_governor_recovery_inspection_is_read_only_and_reports_restorable_values(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root, governor = self._make_fake_cpufreq(directory, current="performance")
+            state = Path(directory) / "state.json"
+            state.write_text(json.dumps({
+                "version": 1, "status": "prepared", "profile": "performance",
+                "backend": "cpufreq",
+                "entries": [{"cpu": "cpu0", "original": "powersave",
+                             "target": "performance"}],
+            }), encoding="utf-8")
+            session = core.CpuGovernorSession(state, root, access=lambda _path, _mode: True)
+            before = state.read_text(encoding="utf-8")
+            result = session.inspect_pending_session()
+            self.assertEqual(result["status"], "recovery-available")
+            self.assertEqual(result["restorable"], 1)
+            self.assertEqual(governor.read_text(encoding="ascii").strip(), "performance")
+            self.assertEqual(state.read_text(encoding="utf-8"), before)
+
+    def test_cpu_governor_recovery_inspection_preserves_external_changes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root, governor = self._make_fake_cpufreq(directory, current="schedutil")
+            state = Path(directory) / "state.json"
+            state.write_text(json.dumps({
+                "version": 1, "status": "active", "profile": "performance",
+                "backend": "cpufreq",
+                "entries": [{"cpu": "cpu0", "original": "powersave",
+                             "target": "performance"}],
+            }), encoding="utf-8")
+            session = core.CpuGovernorSession(state, root, access=lambda _path, _mode: True)
+            result = session.inspect_pending_session()
+            self.assertEqual(result["status"], "needs-review")
+            self.assertEqual(result["conflicts"], ["cpu0"])
+            self.assertEqual(governor.read_text(encoding="ascii").strip(), "schedutil")
+
+    def test_cpu_governor_recovery_inspection_reports_already_restored(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root, governor = self._make_fake_cpufreq(directory, current="powersave")
+            state = Path(directory) / "state.json"
+            state.write_text(json.dumps({
+                "version": 1, "status": "prepared", "profile": "performance",
+                "backend": "cpufreq",
+                "entries": [{"cpu": "cpu0", "original": "powersave",
+                             "target": "performance"}],
+            }), encoding="utf-8")
+            session = core.CpuGovernorSession(state, root)
+            result = session.inspect_pending_session()
+            self.assertEqual(result["status"], "already-restored")
+            self.assertEqual(result["already_original"], 1)
+            self.assertEqual(governor.read_text(encoding="ascii").strip(), "powersave")
+
+    def test_cpu_governor_recovery_inspection_rejects_corrupt_state_without_writing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root, governor = self._make_fake_cpufreq(directory)
+            state = Path(directory) / "state.json"
+            state.write_text("{", encoding="utf-8")
+            session = core.CpuGovernorSession(state, root)
+            result = session.inspect_pending_session()
+            self.assertEqual(result["status"], "invalid")
+            self.assertEqual(governor.read_text(encoding="ascii").strip(), "powersave")
+            self.assertEqual(state.read_text(encoding="utf-8"), "{")
+
     def test_cpu_governor_restore_recovers_prepared_transaction_after_interruption(self):
         with tempfile.TemporaryDirectory() as directory:
             root, governor = self._make_fake_cpufreq(
