@@ -374,6 +374,41 @@ def read_active_window_info():
                 pass
 
 
+class FullscreenNotificationFocus:
+    """Drive reversible notification focus from trusted fullscreen game-window state."""
+
+    def __init__(self, notification_focus, window_reader=None):
+        self._notification_focus = notification_focus
+        self._window_reader = window_reader or read_active_window_info
+        self.active = False
+
+    def update(self, game_pids):
+        """Return a transition tuple, or None when the observed state is unchanged."""
+        try:
+            window_info = self._window_reader()
+        except Exception:
+            window_info = None
+        should_be_active = is_game_fullscreen_window(window_info, game_pids)
+        if should_be_active == self.active:
+            return None
+        if should_be_active:
+            try:
+                result = self._notification_focus.enable()
+            except Exception as error:
+                return ("enter-error", str(error))
+            self.active = True
+            return ("entered", result)
+        result = self._notification_focus.restore()
+        self.active = False
+        return ("left", result)
+
+    def stop(self):
+        """End fullscreen tracking and restore any change made by this controller."""
+        result = self._notification_focus.restore()
+        self.active = False
+        return result
+
+
 class XfceNotificationFocus:
     """Opt-in, reversible XFCE Do Not Disturb control for one game session."""
 
