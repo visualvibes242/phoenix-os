@@ -25,9 +25,9 @@ The Live image configures `Super+G` (Windows key + G) in the XFCE keyboard-short
 
 ## Fullscreen-aware focus
 
-- An optional second notification mode activates XFCE Do Not Disturb only while the active X11 window is marked fullscreen and its `_NET_WM_PID` exactly matches a currently tracked game process. The session-wide and fullscreen-only modes are mutually exclusive.
+- An optional second notification mode activates XFCE Do Not Disturb only while the active X11 window is marked fullscreen and its `_NET_WM_PID` belongs to a verified game process. Phoenix requires an exact user-configured executable-name match for a tracked process, then also trusts that process's tracked descendants (for games that delegate rendering to helpers). Explicitly matched Steam-delegated processes are accepted after PID/start-time validation. The launcher alone is not enough; if no executable names are configured or no game process is recognized, fullscreen focus remains inactive. The session-wide and fullscreen-only modes are mutually exclusive.
 - On leaving that fullscreen state, Phoenix attempts to restore the previous notification preference. If the user turns Do Not Disturb off manually during the fullscreen period, the existing controller preserves that choice.
-- Detection depends on X11/EWMH support and the window manager publishing a usable PID. Missing metadata or Wayland sessions fail closed: Phoenix does not infer fullscreen from window size and does not enable focus.
+- Detection depends on X11/EWMH support and the window manager publishing a usable PID. Missing metadata, stale/reused PIDs, unrecognized launchers or Wayland sessions fail closed: Phoenix does not infer fullscreen from window size and does not enable focus. The process snapshot already collected by the activity monitor is reused, avoiding an extra `/proc` scan.
 - This iteration does not alter XFCE compositing, animation, resolution, or graphics settings. Those changes need separate hardware/session testing before automation.
 
 ## Safety and scope
@@ -54,4 +54,4 @@ Run core tests:
 python3 -m unittest discover -s tests -p "test_game_mode_*.py" -v
 ```
 
-CPU/RAM parsing, temperature-sensor handling, process-tree tracking and exact configured executable matching are covered by unit tests. GTK runtime, real sensor availability and actual game launch behavior must still be validated in the Debian Live VM.
+CPU/RAM parsing, temperature-sensor handling, process-tree tracking, exact configured executable matching, verified game-window PID selection, helper descendants and PID-reuse rejection are covered by unit tests. GTK runtime, real sensor availability and actual game launch behavior must still be validated in the Debian Live VM.
