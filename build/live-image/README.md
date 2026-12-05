@@ -43,7 +43,7 @@ Une première application GTK4 est ajoutée au système Live :
 - Les commandes audio utilisent `pactl` dans la session utilisateur via la compatibilité PulseAudio de PipeWire.
 - Aucun `sudo`, shell administrateur ou helper privilégié personnalisé n'est utilisé.
 - Le gestionnaire d'écran liste les rétroéclairages sysfs ; la luminosité peut être appliquée via `brightnessctl` uniquement si les permissions de la session le permettent, avec une plage de 5 à 100 %.
-- Le Screen Cropper est actuellement un analyseur géométrique : il vérifie un rectangle sans modifier le signal ni la configuration de l'écran.
+- Le Screen Cropper vérifie la géométrie puis dessine un aperçu schématique 2D proportionnel : orange pour la zone conservée, gris pour la zone exclue. Ce n'est ni une capture réelle de l'écran ni un recadrage appliqué ; aucun réglage d'affichage n'est modifié.
 - Le prototype Bluetooth agit sur le premier adaptateur détecté ; la sélection multi-adaptateur reste à faire.
 - Les profils audio avancés, l'égaliseur, les effets et Game Mode ne sont pas implémentés. Le réglage de luminosité est conditionnel aux permissions du périphérique et de la session utilisateur.
 - Les paquets `python3-gi`, `gir1.2-gtk-4.0`, `bluez` et `pulseaudio-utils` fournissent les dépendances de l'application.
