@@ -179,6 +179,7 @@ class GamingMode(Gtk.Application):
         window.set_child(root)
         window.present()
         self._load_selected_profile()
+        self._refresh_performance_capabilities()
         self._refresh_metrics()
         GLib.timeout_add_seconds(2, self._refresh_metrics)
 
@@ -230,6 +231,8 @@ class GamingMode(Gtk.Application):
         if "performance_policy" not in self.widgets:
             return
         self._refresh_performance_policy()
+        if "performance_capabilities" in self.widgets:
+            self._refresh_performance_capabilities()
 
     def _refresh_performance_policy(self, metrics=None):
         if metrics is None:
