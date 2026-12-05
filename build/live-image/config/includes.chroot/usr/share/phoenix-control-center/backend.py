@@ -24,6 +24,55 @@ NM_PATH = "/org/freedesktop/NetworkManager"
 NM_INTERFACE = "org.freedesktop.NetworkManager"
 BLUEZ_SERVICE = "org.bluez"
 PROPERTIES_INTERFACE = "org.freedesktop.DBus.Properties"
+XFCONF_QUERY = "xfconf-query"
+NOTIFYD_CHANNEL = "xfce4-notifyd"
+NOTIFYD_DND_PROPERTY = "/do-not-disturb"
+
+
+
+def read_do_not_disturb():
+    """Read XFCE Notify Daemon's DND setting without creating it."""
+    try:
+        result = subprocess.run(
+            [XFCONF_QUERY, "-c", NOTIFYD_CHANNEL, "-p", NOTIFYD_DND_PROPERTY],
+            check=False, capture_output=True, text=True, timeout=2,
+        )
+        if result.returncode != 0:
+            # A missing property means DND is not enabled yet.
+            if "property" in (result.stderr or "").lower() and (
+                "does not exist" in result.stderr.lower()
+                or "not found" in result.stderr.lower()
+            ):
+                return {"ok": True, "enabled": False, "initialized": False}
+            return {"ok": False, "error": result.stderr.strip() or "Unable to read XFCE notification settings."}
+        value = result.stdout.strip().lower()
+        if value not in {"true", "false"}:
+            return {"ok": False, "error": f"Unexpected Do Not Disturb value: {value!r}"}
+        return {"ok": True, "enabled": value == "true", "initialized": True}
+    except (FileNotFoundError, subprocess.TimeoutExpired, OSError) as error:
+        return {"ok": False, "error": str(error)}
+
+
+def set_do_not_disturb(enabled):
+    """Set XFCE Notify Daemon DND as the current user; never elevate privileges."""
+    try:
+        current = read_do_not_disturb()
+        if not current.get("ok"):
+            return current
+        arguments = [
+            XFCONF_QUERY, "-c", NOTIFYD_CHANNEL, "-p", NOTIFYD_DND_PROPERTY,
+        ]
+        if not current.get("initialized"):
+            arguments.extend(["--create", "--type", "bool"])
+        arguments.extend(["--set", "true" if enabled else "false"])
+        result = subprocess.run(
+            arguments, check=False, capture_output=True, text=True, timeout=2,
+        )
+        if result.returncode != 0:
+            return {"ok": False, "error": result.stderr.strip() or "Unable to update Do Not Disturb."}
+        return read_do_not_disturb()
+    except (FileNotFoundError, subprocess.TimeoutExpired, OSError) as error:
+        return {"ok": False, "error": str(error)}
 
 
 def _variant_value(value):
