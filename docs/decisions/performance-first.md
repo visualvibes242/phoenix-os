@@ -30,6 +30,46 @@
 - Les tâches périodiques doivent être déclenchées à la demande ou espacées, et ne jamais monopoliser les ressources pendant une session de jeu.
 - Préserver les protections thermiques, le swap/zram géré de façon mesurée, les journaux et les mécanismes de récupération.
 
+## Politique du Gaming Mode — priorité au jeu
+
+Quand un jeu est réellement détecté et suivi, Gaming Mode doit passer d'un simple profil de lancement à une session temporaire de priorité aux ressources du jeu.
+
+### CPU et limites de puissance
+
+- Détecter le pilote CPUFreq actif, les gouverneurs disponibles, les politiques par cœur, les interfaces Intel HWP/EPP ou AMD équivalentes, ainsi que les profils de plateforme exposés par le firmware.
+- Demander une politique orientée performances uniquement sur les interfaces réellement prises en charge. Ne pas supposer que le gouverneur `performance` existe ni qu'il signifie la même chose sur tous les pilotes.
+- Sur Intel HWP, utiliser l'indication EPP la plus orientée performances uniquement si l'interface est présente, comprise et modifiable. Ne jamais écrire des limites de fréquence ou de puissance arbitraires.
+- Ne pas confondre fréquence Turbo maximale annoncée, fréquence soutenable sur tous les cœurs et fréquence réellement obtenue. Le firmware, les limites PL1/PL2, le refroidissement, l'alimentation et la température peuvent limiter la puissance même si l'OS demande les performances maximales.
+- Ne jamais désactiver les protections thermiques, les limites électriques du fabricant ou les mécanismes de sécurité. Si une limite firmware/thermique est active, l'afficher comme contrainte plutôt que tenter de la contourner.
+
+### Mémoire et tâches concurrentes
+
+- Donner au jeu une priorité CPU et E/S modérée et réversible lorsque le système le permet. Éviter les priorités temps réel, les valeurs nice extrêmes et l'affinité CPU forcée par défaut.
+- Réduire ou suspendre uniquement les tâches Phoenix non essentielles, identifiées et explicitement conçues pour être différées (indexation, scans de bibliothèque, maintenance non urgente).
+- Ne jamais tuer arbitrairement le bureau, le serveur audio, le réseau, les pilotes, les services système ou les processus d'autres applications.
+- Préserver la mémoire disponible pour le jeu et ses caches. Ne pas vider systématiquement les caches Linux : la mémoire utilisée pour le cache est récupérable et son éviction peut augmenter les accès disque.
+- Détecter la pression mémoire et l'activité swap/zram. Avertir en cas de saturation ; ne pas désactiver le swap ni imposer une taille zram sans mesure.
+- Les priorités et limites appliquées doivent être proportionnées au nombre de cœurs, à la RAM et aux capacités détectées.
+
+### GPU et stockage
+
+- Détecter le GPU et le pilote. N'appliquer un profil GPU que si une interface officielle et réversible existe pour ce matériel ; aucune écriture générique de fréquence ou aucun overclocking automatique.
+- Sur Intel UHD/Mesa, privilégier les pilotes et bibliothèques adaptés, la stabilité Vulkan/OpenGL et les caches normaux. Ne pas promettre un réglage de fréquence GPU si le pilote ne l'expose pas.
+- Donner une priorité E/S raisonnable au jeu lors des chargements, sans affamer le système ni les autres processus nécessaires.
+- Éviter toute optimisation qui augmente les écritures disque de façon disproportionnée, en particulier sur un HDD.
+
+### Cycle de vie et restauration
+
+- Capturer l'état initial avant chaque modification, appliquer seulement les réglages pris en charge, vérifier chaque changement et restaurer à la fin de la session.
+- Si un autre composant modifie une valeur pendant la session, ne pas écraser son changement lors de la restauration ; signaler le conflit et conserver une récupération sûre.
+- La priorité aux ressources ne doit être activée qu'après identification du jeu, pas simplement à l'ouverture du lanceur.
+- En cas de température critique, pression mémoire sévère, erreur d'interface ou perte de capacité de restauration, abandonner les optimisations risquées et revenir à un état sûr.
+- Le tableau de bord doit distinguer les optimisations réellement appliquées, celles indisponibles et les contraintes matérielles/firmware détectées.
+
+### Portée actuelle
+
+Le prototype actuel sait appliquer et restaurer de manière prudente un gouverneur CPUFreq après confirmation. Les réglages EPP/HWP, profils de plateforme, priorités de processus/E/S, politique mémoire et contrôle GPU décrits ci-dessus sont des objectifs à implémenter et tester séparément ; ils ne doivent pas être présentés comme déjà opérationnels.
+
 ## Validation obligatoire
 
 Avant de qualifier Phoenix OS de rapide ou optimisé, relever sur une même configuration :
