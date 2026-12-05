@@ -36,7 +36,10 @@ GTK4 application prototype for Phoenix OS.
 - Wi-Fi network scanning, connection selection and saved-network management.
 - Choosing among multiple Bluetooth adapters or managing pairings/devices.
 - Audio profiles, per-channel balance, equalizer, effects, audio routing and advanced PipeWire graph editing.
-- Brightness, Game Mode and power-profile integration.
+- Changing display resolution, orientation, refresh rate or primary output. These controls require a tested timed-confirmation/automatic-rollback mechanism first.
+- Writing backlight brightness. The current prototype only reads backlight values; authorization and hardware behavior need a separate design.
+- Screen Cropper and display-layout profiles.
+- Game Mode and power-profile integration.
 - Side-panel behavior, global shortcut and XFCE panel integration.
 - A Phoenix privileged D-Bus service; no such service should be added until a concrete privileged use case and threat model are reviewed.
 
@@ -52,4 +55,4 @@ From the repository root:
 python3 applications/phoenix-control-center/main.py
 ```
 
-The code and D-Bus/audio integrations have not yet been exercised in a built ISO. Runtime behavior, pactl JSON support, GTK widget compatibility, device switching and audio stream behavior must be verified in the VM before relying on these controls.
+The code and D-Bus/audio integrations have not yet been exercised in a built ISO. Runtime behavior, pactl JSON support, GTK widget compatibility, device switching, audio stream behavior, xrandr parsing and sysfs backlight detection must be verified in the VM before relying on these controls. Display controls are intentionally read-only at this stage.
