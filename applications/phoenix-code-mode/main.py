@@ -1,0 +1,371 @@
+#!/usr/bin/env python3
+"""Phoenix Code Mode: lightweight, on-demand GTK4 workspace launcher."""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+from gi.repository import Gio, Gtk
+
+from core import ToolCatalog, launch_tool, validate_project_directory
+
+CSS = """
+window { background: #15191F; color: #E8EDF3; }
+headerbar { background: #202630; border: 0; min-height: 48px; }
+.sidebar { background: #1A2028; border-right: 1px solid #303B49; }
+.sidebar button { min-height: 42px; border-radius: 9px; margin: 2px 10px; }
+.sidebar button:checked { background: #303B49; color: #F08A36; }
+.page-title { color: #E8EDF3; font-size: 1.55em; font-weight: 700; }
+.page-subtitle, .muted { color: #AAB5C2; }
+.card { background: #202630; border: 1px solid #303B49; border-radius: 13px; padding: 16px; }
+.card-title { color: #E8EDF3; font-weight: 650; font-size: 1.05em; }
+.accent { color: #F08A36; font-weight: 700; }
+.status-ok { color: #75B99A; }
+.status-missing { color: #D8B66A; }
+button.suggested-action { background: #F08A36; color: #15191F; font-weight: 650; }
+button { min-height: 36px; }
+"""
+
+CATEGORY_LABELS = {
+    "editor": "Éditeurs", "terminal": "Terminal", "language": "Langages",
+    "version-control": "Versionnement", "remote-access": "Accès distant",
+    "network": "Réseaux", "network-lab": "Laboratoires réseau", "3d": "Création 3D",
+}
+GUI_LAUNCHABLE = {"vscode", "terminal", "wireshark", "gns3", "packet-tracer", "blender"}
+
+
+class PhoenixCodeMode(Gtk.Application):
+    def __init__(self):
+        super().__init__(
+            application_id="org.phoenixos.CodeMode",
+            flags=Gio.ApplicationFlags.DEFAULT_FLAGS,
+        )
+        self.catalog = ToolCatalog()
+        self.project_path: Path | None = None
+        self.window = None
+        self.content_stack = None
+        self.status_label = None
+        self.project_labels = []
+        self.nav_buttons = {}
+        self.tool_cards = {}
+
+    def do_activate(self):
+        if self.window is not None:
+            self.window.present()
+            return
+        self.window = Gtk.ApplicationWindow(application=self)
+        self.window.set_title("Phoenix Code Mode")
+        self.window.set_default_size(1040, 720)
+        self.window.set_size_request(760, 560)
+        provider = Gtk.CssProvider()
+        provider.load_from_data(CSS.encode("utf-8"))
+        Gtk.StyleContext.add_provider_for_display(
+            self.window.get_display(), provider,
+            Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
+        )
+
+        shell = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+        shell.append(self._build_sidebar())
+        main_area = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        header = Gtk.HeaderBar()
+        heading = Gtk.Label(label="PHOENIX  /  CODE MODE")
+        heading.add_css_class("card-title")
+        header.set_title_widget(heading)
+        main_area.append(header)
+
+        self.content_stack = Gtk.Stack()
+        self.content_stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
+        self.content_stack.set_transition_duration(130)
+        self.content_stack.add_named(self._build_home_page(), "home")
+        self.content_stack.add_named(self._build_projects_page(), "projects")
+        self.content_stack.add_named(self._build_tools_page(), "tools")
+        main_area.append(self.content_stack)
+
+        self.status_label = Gtk.Label(label="Prêt · aucun outil lancé", xalign=0)
+        self.status_label.set_margin_start(20)
+        self.status_label.set_margin_end(20)
+        self.status_label.set_margin_top(9)
+        self.status_label.set_margin_bottom(9)
+        self.status_label.add_css_class("muted")
+        main_area.append(self.status_label)
+        shell.append(main_area)
+        self.window.set_child(shell)
+        self.window.present()
+        self.refresh_tools()
+
+    def _build_sidebar(self):
+        sidebar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        sidebar.set_size_request(205, -1)
+        sidebar.add_css_class("sidebar")
+        brand = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        brand.set_margin_top(22)
+        brand.set_margin_start(18)
+        brand.set_margin_bottom(18)
+        logo = Gtk.Label(label="PHOENIX", xalign=0)
+        logo.add_css_class("accent")
+        sub = Gtk.Label(label="CODE MODE", xalign=0)
+        sub.add_css_class("muted")
+        brand.append(logo)
+        brand.append(sub)
+        sidebar.append(brand)
+        for key, label in (
+            ("home", "⌂   Vue d'ensemble"),
+            ("projects", "▣   Projets"),
+            ("tools", "⌘   Outils"),
+        ):
+            button = Gtk.ToggleButton(label=label)
+            button.set_halign(Gtk.Align.FILL)
+            button.connect("toggled", self._on_navigation, key)
+            self.nav_buttons[key] = button
+            sidebar.append(button)
+        spacer = Gtk.Box()
+        spacer.set_vexpand(True)
+        sidebar.append(spacer)
+        note = Gtk.Label(
+            label="Les outils sont chargés uniquement à la demande.",
+            wrap=True, xalign=0,
+        )
+        note.set_margin_start(16)
+        note.set_margin_end(16)
+        note.set_margin_bottom(18)
+        note.add_css_class("muted")
+        sidebar.append(note)
+        self.nav_buttons["home"].set_active(True)
+        return sidebar
+
+    def _on_navigation(self, button, page_name):
+        if not button.get_active():
+            return
+        for key, other in self.nav_buttons.items():
+            if key != page_name:
+                other.set_active(False)
+        self.content_stack.set_visible_child_name(page_name)
+
+    def _show_page(self, name):
+        self.nav_buttons[name].set_active(True)
+
+    def _page(self):
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
+        page.set_margin_top(24)
+        page.set_margin_bottom(24)
+        page.set_margin_start(26)
+        page.set_margin_end(26)
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroll.set_child(page)
+        scroll.set_vexpand(True)
+        return scroll, page
+
+    def _heading(self, parent, title, subtitle):
+        title_label = Gtk.Label(label=title, xalign=0)
+        title_label.add_css_class("page-title")
+        parent.append(title_label)
+        description = Gtk.Label(label=subtitle, xalign=0, wrap=True)
+        description.add_css_class("page-subtitle")
+        parent.append(description)
+
+    def _card(self, title, description):
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=9)
+        card.add_css_class("card")
+        heading = Gtk.Label(label=title, xalign=0)
+        heading.add_css_class("card-title")
+        body = Gtk.Label(label=description, xalign=0, wrap=True)
+        body.add_css_class("muted")
+        card.append(heading)
+        card.append(body)
+        return card
+
+    def _build_home_page(self):
+        scroll, page = self._page()
+        self._heading(
+            page, "Votre espace de développement",
+            "Un point d'entrée léger pour coder, administrer et construire vos laboratoires réseau.",
+        )
+        welcome = self._card(
+            "Construisez quelque chose.",
+            "Ouvrez un projet existant ou choisissez un outil. Code Mode ne démarre aucun IDE, "
+            "serveur ou environnement en arrière-plan.",
+        )
+        actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        open_project = Gtk.Button(label="Ouvrir un projet")
+        open_project.add_css_class("suggested-action")
+        open_project.connect("clicked", self._choose_project)
+        actions.append(open_project)
+        browse = Gtk.Button(label="Parcourir les outils")
+        browse.connect("clicked", lambda _button: self._show_page("tools"))
+        actions.append(browse)
+        welcome.append(actions)
+        page.append(welcome)
+
+        project_card = self._card(
+            "Projet actif",
+            "Le dossier choisi reste dans cette session. Aucun fichier n'est analysé ou exécuté automatiquement.",
+        )
+        self._add_project_label(project_card)
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        choose = Gtk.Button(label="Choisir un dossier")
+        choose.connect("clicked", self._choose_project)
+        row.append(choose)
+        terminal = Gtk.Button(label="Ouvrir le terminal ici")
+        terminal.connect("clicked", self._launch_by_id, "terminal")
+        row.append(terminal)
+        project_card.append(row)
+        page.append(project_card)
+
+        workspace = self._card(
+            "Espaces de travail",
+            "Développement général · Python · Node.js / Web · Réseaux et télécommunications · "
+            "GNS3 · Création 3D",
+        )
+        workspace.append(Gtk.Label(
+            label="Les modèles d'espaces de travail seront activés dans une prochaine étape. "
+                  "Pour l'instant, sélectionnez un projet et lancez chaque outil explicitement.",
+            xalign=0, wrap=True,
+        ))
+        page.append(workspace)
+        return scroll
+
+    def _build_projects_page(self):
+        scroll, page = self._page()
+        self._heading(
+            page, "Projets",
+            "Sélectionnez un dossier de travail. Phoenix ne lance pas les scripts et ne modifie pas le projet.",
+        )
+        card = self._card(
+            "Dossier de projet",
+            "Les raccourcis d'outils utiliseront ce dossier comme argument ou répertoire de travail.",
+        )
+        self._add_project_label(card)
+        choose = Gtk.Button(label="Parcourir les dossiers…")
+        choose.add_css_class("suggested-action")
+        choose.set_halign(Gtk.Align.START)
+        choose.connect("clicked", self._choose_project)
+        card.append(choose)
+        page.append(card)
+        return scroll
+
+    def _add_project_label(self, parent):
+        label = Gtk.Label(label="Aucun projet sélectionné", xalign=0, wrap=True)
+        label.add_css_class("accent")
+        parent.append(label)
+        self.project_labels.append(label)
+
+    def _build_tools_page(self):
+        scroll, page = self._page()
+        self._heading(
+            page, "Catalogue des outils",
+            "La disponibilité est détectée localement. Un outil absent ne bloque pas Code Mode.",
+        )
+        refresh = Gtk.Button(label="Actualiser la disponibilité")
+        refresh.set_halign(Gtk.Align.START)
+        refresh.connect("clicked", lambda _button: self.refresh_tools())
+        page.append(refresh)
+
+        for category, label in CATEGORY_LABELS.items():
+            section = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=9)
+            title = Gtk.Label(label=label, xalign=0)
+            title.add_css_class("card-title")
+            section.append(title)
+            self.tool_cards[category] = {}
+            for spec in self.catalog.list_tools():
+                if spec.category != category:
+                    continue
+                card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=7)
+                card.add_css_class("card")
+                name = Gtk.Label(label=spec.name, xalign=0)
+                name.add_css_class("card-title")
+                card.append(name)
+                description = Gtk.Label(label=spec.description, xalign=0, wrap=True)
+                description.add_css_class("muted")
+                card.append(description)
+                status = Gtk.Label(label="Non vérifié", xalign=0, wrap=True)
+                status.add_css_class("muted")
+                card.append(status)
+                launch = None
+                if spec.tool_id in GUI_LAUNCHABLE:
+                    launch = Gtk.Button(label="Ouvrir")
+                    launch.add_css_class("suggested-action")
+                    launch.set_halign(Gtk.Align.START)
+                    launch.connect("clicked", self._launch_by_id, spec.tool_id)
+                    launch.set_sensitive(False)
+                    card.append(launch)
+                else:
+                    hint = Gtk.Label(
+                        label="Outil en ligne de commande · lancement spécialisé à venir",
+                        xalign=0, wrap=True,
+                    )
+                    hint.add_css_class("muted")
+                    card.append(hint)
+                section.append(card)
+                self.tool_cards[category][spec.tool_id] = (status, launch)
+            page.append(section)
+        return scroll
+
+    def _choose_project(self, _button):
+        dialog = Gtk.FileChooserNative.new(
+            "Choisir un dossier de projet", self.window,
+            Gtk.FileChooserAction.SELECT_FOLDER, "Sélectionner", "Annuler",
+        )
+        dialog.connect("response", self._on_project_selected)
+        dialog.show()
+
+    def _on_project_selected(self, dialog, response):
+        if response == Gtk.ResponseType.ACCEPT:
+            selected = dialog.get_file()
+            try:
+                self.project_path = validate_project_directory(selected.get_path())
+                for label in self.project_labels:
+                    label.set_text(str(self.project_path))
+                self._set_status("Projet sélectionné · aucun fichier exécuté")
+            except (AttributeError, OSError, ValueError) as error:
+                self._set_status(f"Dossier invalide : {error}")
+        dialog.destroy()
+
+    def refresh_tools(self):
+        checked = 0
+        for spec in self.catalog.list_tools():
+            try:
+                availability = self.catalog.detect(spec.tool_id)
+                checked += 1
+                status_label, launch_button = self.tool_cards[spec.category][spec.tool_id]
+                if availability.available:
+                    status_label.set_text(f"Détecté · {availability.resolved_executable}")
+                    status_label.remove_css_class("status-missing")
+                    status_label.add_css_class("status-ok")
+                else:
+                    status_label.set_text("Non installé ou absent du PATH")
+                    status_label.remove_css_class("status-ok")
+                    status_label.add_css_class("status-missing")
+                if launch_button is not None:
+                    launch_button.set_sensitive(availability.available)
+            except (OSError, ValueError) as error:
+                self._set_status(f"Détection impossible : {error}")
+        self._set_status(f"{checked} outils vérifiés · aucun outil lancé")
+
+    def _launch_by_id(self, _button, tool_id):
+        try:
+            spec = self.catalog.get(tool_id)
+            if tool_id == "terminal" and self.project_path is None:
+                self._set_status("Choisissez d'abord un dossier de projet.")
+                self._show_page("projects")
+                return
+            process = launch_tool(spec, project_directory=self.project_path)
+            pid = getattr(process, "pid", None)
+            self._set_status(f"{spec.name} lancé" + (f" · PID {pid}" if pid else ""))
+        except (FileNotFoundError, OSError, ValueError) as error:
+            self._set_status(f"Impossible d'ouvrir l'outil : {error}")
+
+    def _set_status(self, message):
+        if self.status_label is not None:
+            self.status_label.set_text(message)
+
+
+def main():
+    return PhoenixCodeMode().run(sys.argv)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
