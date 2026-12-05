@@ -10,10 +10,10 @@ Phoenix Code Mode est le point d'entrée modulaire des outils de programmation e
 - Historique local des 15 derniers projets, triés par dernière ouverture, avec mémorisation du profil choisi.
 - Six profils intégrés : développement général, Python, Web/Node.js, réseaux-télécommunications, laboratoire GNS3 et création 3D.
 - Création, modification et suppression de profils personnalisés depuis l'interface, avec choix des outils du catalogue et validation des identifiants. Jusqu'à 30 profils personnalisés sont pris en charge.
-- Exportation et importation JSON des profils personnalisés depuis l'interface, avec validation du format, des outils et des identifiants ; l'importation est confirmée explicitement, refuse tout conflit et ne remplace jamais les profils existants.
+- Exportation et importation JSON des profils personnalisés et de leurs réglages d'outils depuis l'interface ; validation du format, des outils et des identifiants, confirmation explicite, refus de tout conflit et aucune substitution des données existantes.
 - Chaque profil affiche uniquement ses outils requis, leur disponibilité locale et les actions d'ouverture compatibles ; choisir un profil ne lance aucun programme.
 - Chaque profil peut conserver des réglages distincts par outil graphique : arguments supplémentaires et dossier de travail personnalisé, avec validation avant enregistrement et lancement sans shell.
-- Les réglages d'outils sont stockés séparément dans `tool-settings.json`, localement et avec permissions `0600` ; vider les deux champs rétablit le comportement par défaut. Ils ne sont pas inclus dans l'export JSON des profils à ce stade.
+- Les réglages d'outils sont stockés séparément dans `tool-settings.json`, localement et avec permissions `0600` ; vider les deux champs rétablit le comportement par défaut. Les exports de profils incluent désormais les réglages associés ; les chemins de travail sont transférés tels quels et peuvent nécessiter une adaptation sur une autre machine.
 - Sélection d'un dossier de projet et analyse locale à la demande.
 - Vérification des versions Python, Node.js et npm, des manifestes, environnements virtuels et fichiers de verrouillage ; inspection des noms uniquement, sans exécuter de code du projet.
 - Préparations explicites après confirmation : création de `.venv`, installation de `requirements.txt` dans cet environnement avec `--only-binary=:all:`, et `npm ci --ignore-scripts` si `package-lock.json` existe.
