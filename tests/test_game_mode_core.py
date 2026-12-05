@@ -134,6 +134,42 @@ class GamingModeCoreTests(unittest.TestCase):
     def test_process_stat_rejects_malformed_input(self):
         with self.assertRaises(ValueError):
             core.parse_process_stat("not a process stat")
+
+    def test_old_profile_config_gets_empty_process_names(self):
+        data = core.default_config()
+        for profile in data["profiles"]:
+            profile.pop("process_names")
+        validated = core.validate_config(data)
+        self.assertTrue(all(p["process_names"] == [] for p in validated["profiles"]))
+
+    def test_process_names_are_normalized_and_deduplicated(self):
+        data = core.default_config()
+        data["profiles"][1]["process_names"] = [" Game.EXE ", "game.exe"]
+        result = core.validate_config(data)
+        self.assertEqual(result["profiles"][1]["process_names"], ["game.exe"])
+
+    def test_invalid_process_names_are_rejected(self):
+        for value in (["../game"], ["folder\\\\game"], [""], ["x" * 129], ["bad\\x00name"]):
+            data = core.default_config()
+            data["profiles"][0]["process_names"] = value
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                core.validate_config(data)
+
+    def test_profile_process_matching_is_exact_and_checks_executable_aliases(self):
+        processes = [
+            {"pid": 1, "name": "wine", "exe_name": "RobloxPlayerBeta.exe"},
+            {"pid": 2, "name": "roblox-helper", "exe_name": "helper"},
+            {"pid": 3, "name": "GameClient", "cmdline_name": "GameClient"},
+        ]
+        matches = core.match_profile_processes(
+            processes, ["robloxplayerbeta.exe", "gameclient"])
+        self.assertEqual([item["pid"] for item in matches], [1, 3])
+        self.assertEqual(matches[0]["matched_name"], "robloxplayerbeta.exe")
+
+    def test_empty_process_name_list_never_matches(self):
+        self.assertEqual(core.match_profile_processes(
+            [{"pid": 1, "name": "game"}], []), [])
+
     def test_config_path_respects_xdg(self):
         self.assertEqual(
             core.config_path_from_env({"XDG_CONFIG_HOME": "/tmp/config"}),
