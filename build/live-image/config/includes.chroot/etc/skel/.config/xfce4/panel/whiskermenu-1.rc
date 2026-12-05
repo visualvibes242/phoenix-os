@@ -1,9 +1,11 @@
-favorites=thunar.desktop,xfce4-terminal.desktop,xfce4-settings-manager.desktop
+# Phoenix Start menu — Whisker Menu configuration.
+# Keep the layout functional and compact; visual styling comes from the Phoenix GTK theme.
+favorites=thunar.desktop,xfce4-terminal.desktop,xfce4-settings-manager.desktop,phoenix-control-center.desktop,phoenix-game-mode.desktop
 recent=
 button-title=Phoenix
-button-icon=xfce4-panel-menu
+button-icon=view-grid
 button-single-row=true
-show-button-title=true
+show-button-title=false
 show-button-icon=true
 launcher-show-name=true
 launcher-show-description=false
@@ -12,14 +14,14 @@ item-icon-size=1
 hover-switch-category=false
 category-icon-size=0
 load-hierarchy=true
-recent-items-max=10
+recent-items-max=8
 favorites-in-recent=true
 display-recent-default=false
 position-search-alternate=true
 position-commands-alternate=false
 position-categories-alternate=false
-menu-width=620
-menu-height=520
+menu-width=560
+menu-height=500
 menu-opacity=100
 command-settings=xfce4-settings-manager
 show-command-settings=true
