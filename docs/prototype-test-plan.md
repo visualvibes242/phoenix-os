@@ -96,7 +96,7 @@
 - [ ] The application remains usable when xrandr is unavailable or the session is not X11.
 - [ ] Backlight inventory works when `/sys/class/backlight` is absent or empty.
 - [ ] No display settings are modified by the prototype.
-- [ ] Resolution/orientation changes remain unavailable until timed rollback is implemented and tested.
+- [ ] Resolution/orientation changes use the timed rollback prototype; do not rely on them until the full transaction matrix above passes.
 - [ ] Screen Cropper is not considered validated by VM tests; test its behavior on the physical target only after a safe design is approved.
 
 ## H. Contrôles rapides — fonctions futures
