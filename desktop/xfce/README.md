@@ -6,6 +6,10 @@ La direction artistique et les règles communes sont détaillées dans [le syst�
 
 Construire un bureau familier et personnalisable, inspiré de Windows 11 et de SteamOS sans les copier : barre compacte en bas, éléments visuellement équilibrés, fond sombre, accent Phoenix orange discret et animations sobres.
 
+## Raccourcis clavier
+
+La convention de raccourcis Phoenix est décrite dans [keyboard-shortcuts.md](../../docs/keyboard-shortcuts.md). Les combinaisons y sont classées entre actions déjà fournies par XFCE, intégrations à réaliser et réservations futures. Elles ne seront activées par défaut qu'après vérification des conflits et tests sur une session XFCE/Xfwm4.
+
 ## Menu Phoenix — premier profil
 
 Le prototype utilise **Whisker Menu**, fourni par Debian 13 via le paquet `xfce4-whiskermenu-plugin`.
