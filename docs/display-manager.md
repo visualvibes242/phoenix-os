@@ -1,37 +1,30 @@
 # Phoenix Display Manager
 
-## Prototype scope
+## Current prototype
 
-The first implementation is deliberately read-only and targets the selected X11 session.
+The first implementation targets the selected X11 session. It inventories connected RandR outputs, current resolution/position/orientation, available modes and refresh rates, and readable backlight values from sysfs.
 
-It reports:
-- connected RandR outputs;
-- primary output, current mode and desktop geometry/position;
-- modes and refresh rates reported by xrandr --query (* current, + preferred);
-- readable backlight devices exposed under /sys/class/backlight, including current and maximum raw values.
+The Control Center now exposes a cautious early control for one output at a time: resolution, refresh rate and orientation. Before applying a change, the backend validates the requested output and mode against a fresh RandR inventory, records the previous mode/rate/position/orientation, writes a private transaction state file, starts an independent rollback helper, and waits for the helper's ready signal. Only then does it ask XRandR to apply the new settings.
 
-The GTK4 Control Center refreshes this inventory on demand. The Live image includes x11-xserver-utils for the xrandr command.
+The user has 15 seconds to choose **Keep this display** or **Revert now**. If the window closes or no decision arrives, the helper restores the previous output configuration. The helper runs unprivileged in the same desktop session and does not use sudo or a shell. A helper that cannot start or signal readiness prevents the display change from being attempted.
 
-## Safety rules
+## Safety and limitations
 
-- Inventory commands must never change a display mode, orientation, output position or brightness.
-- No sudo, shell command string, privileged helper or direct sysfs write is permitted.
-- A missing X server, missing xrandr, inaccessible backlight device or unsupported hardware must produce a clear unavailable state rather than a crash.
-- The first prototype does not write brightness values.
-- Mode/layout changes are currently an early prototype only. They must not be relied on until the timed rollback and helper-failure test matrix passes on supported hardware.
-- Do not apply a mode that is not present in the fresh RandR inventory.
-- Do not assume that a virtual machine validates physical panel, GPU, backlight, hot-plug or firmware behavior.
+- This is an early prototype, not yet validated on an ISO or physical hardware. Do not rely on it until the complete rollback test matrix passes.
+- Only a single selected output is modified. Other outputs are not intentionally reconfigured; multi-monitor behavior still requires testing.
+- The rollback helper is a separate process, but it is not a system service. A crash, forced termination, session teardown, X server failure or system power loss may still prevent rollback. The test plan must exercise failure cases before normal use.
+- No privileged service, sudo rule, shell command string or direct sysfs write is introduced.
+- Only outputs, resolutions, refresh rates and orientations found in a fresh RandR inventory are accepted.
+- The first prototype reads backlight state only; it does not write brightness.
+- Virtual machines can validate parsing and UI flow but cannot validate the physical panel, Intel driver, firmware, backlight or damaged screen.
 
 ## Planned phases
 
-1. **Inventory:** read connected outputs, modes, refresh rates and backlight values.
-2. **Safe controls:** add mode, orientation and primary-output changes only behind a tested transaction with automatic rollback.
-3. **Brightness:** evaluate brightnessctl and desktop-session authorization; never add an unrestricted root helper.
-4. **Screen Cropper:** investigate whether a useful, reversible cropped workspace can be provided on the selected X11 stack. RandR framebuffer/transform/panning behavior varies by driver and must be validated on real hardware. Cropping the desktop does not repair a physically damaged panel and must not be presented as a guaranteed fix.
-5. **Profiles:** only after the previous phases are stable, save and restore named display layouts with validation against currently connected hardware.
+1. **Harden display transactions:** validate timeout, explicit revert, keep confirmation, app termination, helper startup failure, helper crash, rejected modes, disconnected outputs and multi-monitor layouts.
+2. **Brightness:** evaluate brightnessctl and desktop-session authorization. Never add an unrestricted root helper.
+3. **Screen Cropper:** investigate a reversible cropped workspace using the selected X11 stack. RandR framebuffer, transform and panning behavior varies by driver. Cropping the desktop does not repair a physically damaged panel and is not guaranteed to solve a damaged-screen problem.
+4. **Profiles:** save and restore named layouts only after transaction handling is stable, with validation against currently connected hardware.
 
 ## Validation
 
-Use the checklist in prototype-test-plan.md, sections D and G. The VM can validate parsing and UI behavior with virtual displays, but the target laptop must later be tested for its actual internal panel, Intel graphics driver, backlight interface and external display behavior.
-
-No ISO build or hardware test has yet been completed for this feature.
+Use the Phoenix Display Manager cases in docs/prototype-test-plan.md. A VM is the first test environment, followed by the physical target only after the VM rollback tests pass. No ISO build, GTK runtime test or physical display test has yet been completed for this feature.
