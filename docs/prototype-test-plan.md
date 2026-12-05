@@ -88,7 +88,18 @@
 - [ ] L'absence de serveur audio, de pactl ou de périphérique n'empêche pas le Control Center de démarrer.
 - [ ] Les commandes audio n'utilisent ni sudo, ni shell, ni service privilégié.
 
-## G. Contrôles rapides — fonctions futures
+## G. Phoenix Display Manager — inventaire en lecture seule
+
+- [ ] Connected outputs and primary output are listed correctly.
+- [ ] Current resolution and position are displayed when active.
+- [ ] Available resolutions and refresh rates are listed for each output.
+- [ ] The application remains usable when xrandr is unavailable or the session is not X11.
+- [ ] Backlight inventory works when `/sys/class/backlight` is absent or empty.
+- [ ] No display settings are modified by the prototype.
+- [ ] Resolution/orientation changes remain unavailable until timed rollback is implemented and tested.
+- [ ] Screen Cropper is not considered validated by VM tests; test its behavior on the physical target only after a safe design is approved.
+
+## H. Contrôles rapides — fonctions futures
 
 - [ ] Wi-Fi : scan, sélection et connexion aux réseaux enregistrés.
 - [ ] Bluetooth : sélection parmi plusieurs adaptateurs, appairage et gestion des appareils.
@@ -99,7 +110,7 @@
 - [ ] Navigation clavier, focus visible et annonces accessibles.
 - [ ] Erreurs de backend présentées sans blocage du bureau.
 
-## H. Machine virtuelle — comportement et stabilité
+## I. Machine virtuelle — comportement et stabilité
 
 - [ ] Vérifier les journaux XFCE et LightDM.
 - [ ] Vérifier l'absence de plugins manquants dans la barre.
@@ -113,7 +124,7 @@
 - [ ] Arrêt et redémarrage corrects.
 - [ ] Aucun accès à un disque hôte n'est demandé.
 
-## I. Matériel cible — uniquement après validation en VM
+## J. Matériel cible — uniquement après validation en VM
 
 - [ ] Identifier précisément CPU, GPU, Wi-Fi, Bluetooth et contrôleurs.
 - [ ] Confirmer le pilote Intel i915 et le rendu Mesa.
@@ -125,11 +136,11 @@
 - [ ] Examiner températures et capteurs disponibles.
 - [ ] Vérifier la lisibilité sur la zone visible de l'écran.
 
-## J. Mesures
+## K. Mesures
 
 Consigner mémoire au repos, temps de démarrage, taille ISO, périphériques non reconnus, erreurs système et comportement thermique.
 
-## K. Règles de sécurité
+## L. Règles de sécurité
 
 - Le prototype 0.1 est une session Live, pas un installateur.
 - Ne pas lancer d'installation sur le disque interne.
