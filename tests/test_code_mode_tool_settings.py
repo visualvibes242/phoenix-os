@@ -60,6 +60,48 @@ class ToolSettingsStoreTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 store.set("python", "vscode", "", str(Path(directory) / "missing"))
 
+    def test_export_and_import_for_selected_profiles(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = ToolSettingsStore(Path(directory) / "source.json")
+            target = ToolSettingsStore(Path(directory) / "target.json")
+            source.set("python", "vscode", "--new-window", directory)
+            source.set("networking", "vscode", "--disable-extensions", "")
+            payload = source.export_for_profiles({"python"})
+            validated = target.preview_import(payload, {"python"}, {"vscode"})
+            self.assertEqual(target.import_validated(validated), 1)
+            self.assertEqual(target.get("python", "vscode")["arguments"], ["--new-window"])
+            self.assertEqual(target.get("networking", "vscode")["arguments"], [])
+
+    def test_import_keeps_missing_working_directory_for_manual_reconfiguration(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = ToolSettingsStore(Path(directory) / "source.json")
+            target = ToolSettingsStore(Path(directory) / "target.json")
+            missing = str(Path(directory) / "not-on-this-machine")
+            payload = {"python": {"vscode": {
+                "arguments": ["--new-window"],
+                "working_directory": missing,
+            }}}
+            validated = target.preview_import(payload, {"python"}, {"vscode"})
+            target.import_validated(validated)
+            self.assertEqual(target.get("python", "vscode")["working_directory"], missing)
+
+    def test_import_rejects_settings_for_unknown_profile_or_tool(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ToolSettingsStore(Path(directory) / "settings.json")
+            with self.assertRaises(ValueError):
+                store.preview_import({"unknown": {"vscode": {"arguments": [], "working_directory": ""}}}, {"python"}, {"vscode"})
+            with self.assertRaises(ValueError):
+                store.preview_import({"python": {"unknown": {"arguments": [], "working_directory": ""}}}, {"python"}, {"vscode"})
+
+    def test_import_rejects_existing_settings_without_overwriting(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = ToolSettingsStore(Path(directory) / "settings.json")
+            store.set("python", "vscode", "--old", "")
+            payload = {"python": {"vscode": {"arguments": ["--new"], "working_directory": ""}}}
+            with self.assertRaises(ValueError):
+                store.preview_import(payload, {"python"}, {"vscode"})
+            self.assertEqual(store.get("python", "vscode")["arguments"], ["--old"])
+
     def test_settings_file_is_private(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "settings.json"
