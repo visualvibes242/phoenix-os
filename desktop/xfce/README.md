@@ -1,41 +1,28 @@
 # Bureau Phoenix — base XFCE
 
-## Objectif visuel
+## Direction visuelle
 
-La direction artistique est définie dans [le système visuel Phoenix](../../docs/design-system.md). La référence combine la clarté de Windows 11, la navigation orientée gaming de SteamOS et une touche futuriste discrète. Pas de néons omniprésents, de dégradés décoratifs ni d'effets « IA ».
+La direction est définie dans [le système visuel Phoenix](../../docs/design-system.md) : clarté de Windows 11, navigation gaming de SteamOS et touche futuriste discrète. Pas de néons omniprésents, de dégradés décoratifs ni d'effets « IA ».
 
-## Thème Phoenix intégré au prototype
+## Thèmes intégrés au prototype
 
-Le thème local est installé dans `build/live-image/config/includes.chroot/usr/share/themes/Phoenix/` :
-- `gtk-3.0/gtk.css` : palette et composants GTK 3 ;
-- `gtk-4.0/gtk.css` : mêmes tokens pour GTK 4 ;
-- `xfwm4/themerc` : décorations de fenêtres ;
-- `index.theme` : métadonnées du thème.
+- Thème GTK Phoenix (GTK 3 et GTK 4) : `build/live-image/config/includes.chroot/usr/share/themes/Phoenix/`.
+- Décorations Xfwm4 Phoenix : `.../usr/share/themes/Phoenix/xfwm4/`.
+- Thème d'icônes Phoenix : `build/live-image/config/includes.chroot/usr/share/icons/Phoenix/`.
+- Le profil Live sélectionne les thèmes Phoenix GTK, Xfwm4 et icônes.
 
-Le profil Live sélectionne maintenant le thème GTK **Phoenix** et les décorations Xfwm4 **Phoenix**. Les tokens reprennent la palette approuvée : `#15191F`, `#202630`, `#303B49`, `#E8EDF3`, `#F08A36`, `#75B99A` et `#D8B66A`. L'orange est réservé aux actions principales et au focus.
+### Règles du jeu d'icônes
 
-Les icônes et le curseur Adwaita restent provisoires. Aucun jeu d'icônes Phoenix personnalisé n'est encore intégré.
+Les icônes Phoenix utilisent un tracé vectoriel simple, des extrémités arrondies, une épaisseur constante de 2,4 px et une vue 48×48. Le gris ardoise `#AAB4C0` domine ; l'orange `#F08A36` n'apparaît que sur un détail utile. Aucun dégradé, halo, ombre, volume 3D, emoji ou flamme décorative. Les noms non fournis héritent d'Adwaita : mieux vaut un fallback cohérent qu'un pictogramme inventé et illisible.
 
-## Menu Phoenix — premier profil
+Le jeu initial couvre quelques actions, applications Phoenix, emplacements, périphériques et états. Il ne prétend pas remplacer toutes les icônes du bureau.
 
-Le prototype utilise **Whisker Menu**, fourni par Debian 13 via `xfce4-whiskermenu-plugin` : recherche intégrée, catégories, favoris réorganisables, applications récentes et accès aux paramètres/verrouillage/déconnexion. Son moteur ne constitue pas encore la recherche globale Phoenix.
+## Menu et navigation
 
-## Notifications et contrôles rapides
+Le prototype utilise Whisker Menu avec recherche, catégories, favoris réorganisables et applications récentes. Son moteur ne constitue pas encore la recherche globale Phoenix. Le centre de notifications Phoenix et ses contrôles rapides restent à développer.
 
-Le prototype s'appuie sur XFCE Notify Daemon et son plugin d'historique. L'interface Phoenix finale conservera deux onglets distincts : **Notifications** et **Contrôles rapides**.
+## État et validation
 
-**Important :** les deux onglets Phoenix ne sont pas encore développés et les bascules ne sont pas encore reliées aux services système.
+Les fichiers de thème et la sélection dans le profil Live sont intégrés. Les icônes et curseurs Adwaita restent le fallback pour les noms non couverts et pour le pointeur.
 
-## État du prototype Live
-
-La configuration est injectée depuis `build/live-image/config/includes.chroot/etc/skel/.config/xfce4/`. Elle comprend le fond SVG Phoenix, le thème GTK 3/4 Phoenix, les décorations Xfwm4 Phoenix, la barre inférieure compacte, le menu Whisker renommé et les plugins de barre habituels.
-
-## Limites et validation
-
-- Le menu utilise encore l'apparence et le moteur standard de Whisker.
-- Les icônes et le curseur Adwaita sont des solutions provisoires.
-- La recherche globale, le centre de notifications Phoenix et ses contrôles rapides restent à développer.
-- Le thème vient d'être intégré aux fichiers de l'image, mais son rendu réel doit être vérifié dans une session Debian 13 XFCE.
-- Le thème clair, les icônes Phoenix et la personnalisation unifiée restent à concevoir.
-
-Ne pas déclarer un rendu comme validé avant la construction et le test de l'ISO, notamment à 1366×768.
+**À tester sur l'ISO :** chargement des thèmes, rendu des icônes à 16/22/24/48 px, lisibilité sur fond clair et sombre, cohérence des applications et consommation mémoire. L'intégration des fichiers ne vaut pas validation visuelle en session XFCE.
