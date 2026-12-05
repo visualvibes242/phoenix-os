@@ -724,7 +724,7 @@ class CpuGovernorSession:
             os.fchmod(fd, 0o600)
             with os.fdopen(fd, "w", encoding="utf-8") as handle:
                 json.dump(state, handle, ensure_ascii=True, indent=2)
-                handle.write("\\n")
+                handle.write("\n")
                 handle.flush()
                 os.fsync(handle.fileno())
             os.replace(temporary, self.state_path)
@@ -790,7 +790,7 @@ class CpuGovernorSession:
                 if path.read_text(encoding="ascii").strip() != entry["original"]:
                     raise RuntimeError("Le gouverneur de " + entry["cpu"] +
                                        " a changé avant application ; opération annulée.")
-                path.write_text(entry["target"] + "\\n", encoding="ascii")
+                path.write_text(entry["target"] + "\n", encoding="ascii")
                 if path.read_text(encoding="ascii").strip() != entry["target"]:
                     raise RuntimeError("La vérification après écriture a échoué pour " + entry["cpu"] + ".")
                 applied.append(entry)
@@ -805,7 +805,7 @@ class CpuGovernorSession:
                 try:
                     current = path.read_text(encoding="ascii").strip()
                     if current == entry["target"]:
-                        path.write_text(entry["original"] + "\\n", encoding="ascii")
+                        path.write_text(entry["original"] + "\n", encoding="ascii")
                     elif current != entry["original"]:
                         conflicts.append(entry["cpu"])
                 except OSError:
@@ -848,7 +848,7 @@ class CpuGovernorSession:
                     if not self.access(path, os.W_OK):
                         conflicts.append(cpu)
                         continue
-                    path.write_text(original + "\\n", encoding="ascii")
+                    path.write_text(original + "\n", encoding="ascii")
                     if path.read_text(encoding="ascii").strip() != original:
                         conflicts.append(cpu)
                     else:
