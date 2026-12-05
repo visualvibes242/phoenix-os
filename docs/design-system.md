@@ -50,13 +50,14 @@ Prévoir thèmes sombre/clair, taille de texte, contraste renforcé, curseurs et
 ## 6. État et validation
 
 **Intégré dans les fichiers du prototype :**
+- thème d'icônes Phoenix SVG initial (actions, applications, emplacements, périphériques et états), avec fallback Adwaita ;
 - thème GTK Phoenix pour GTK 3 et GTK 4 ;
 - décorations de fenêtres Xfwm4 Phoenix ;
 - sélection de ces thèmes dans la configuration du profil Live ;
 - fond d'écran Phoenix et barre XFCE compacte.
 
 **Encore provisoire :**
-- icônes et curseur Adwaita ;
+- icônes non couvertes et curseur Adwaita via fallback ;
 - menu Whisker standard, seulement configuré ;
 - thème clair, palette d'erreur, jeu d'icônes Phoenix et personnalisation unifiée.
 
