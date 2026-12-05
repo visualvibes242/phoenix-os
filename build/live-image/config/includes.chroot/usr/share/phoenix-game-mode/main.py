@@ -92,6 +92,17 @@ class GamingMode(Gtk.Application):
             xalign=0, wrap=True)
         help_text.add_css_class("muted")
         card.append(help_text)
+        card.append(Gtk.Label(
+            label="Noms des exécutables à reconnaître (facultatif)", xalign=0))
+        self.widgets["process_names"] = Gtk.Entry()
+        self.widgets["process_names"].set_placeholder_text(
+            "Ex. gameclient, game.exe (séparés par des virgules)")
+        card.append(self.widgets["process_names"])
+        process_help = Gtk.Label(
+            label="Correspondance exacte parmi les processus lancés par Phoenix. Saisis des noms de fichiers exécutables, pas des commandes.",
+            xalign=0, wrap=True)
+        process_help.add_css_class("muted")
+        card.append(process_help)
 
         self.widgets["gamemode"] = Gtk.CheckButton(
             label="Utiliser Feral GameMode si installé")
@@ -160,10 +171,16 @@ class GamingMode(Gtk.Application):
         profile = self._profile()
         self.widgets["description"].set_text(profile["description"])
         self.widgets["command"].set_text(profile["command"])
+        self.widgets["process_names"].set_text(
+            ", ".join(profile.get("process_names", [])))
 
     def _save_profile(self, _button):
         profile = self._profile()
         profile["command"] = self.widgets["command"].get_text().strip()
+        profile["process_names"] = [
+            name.strip() for name in self.widgets["process_names"].get_text().split(",")
+            if name.strip()
+        ]
         try:
             core.save_config(self.config_path, self.config)
             self.widgets["status"].set_text(
@@ -189,7 +206,7 @@ class GamingMode(Gtk.Application):
             self.launch_pid = int(self.process.get_identifier())
             self.tracked_processes = {}
             self.launcher_finished = False
-            self.session_profile = profile["name"]
+            self.session_profile = profile["id"]
             self._refresh_activity()
             GLib.timeout_add_seconds(1, self._refresh_activity)
             self.process.wait_async(None, self._on_process_finished, profile["name"])
@@ -211,7 +228,16 @@ class GamingMode(Gtk.Application):
             return GLib.SOURCE_CONTINUE
         root_alive = self.launch_pid in snapshot
         child_count = sum(1 for item in details if item["pid"] != self.launch_pid)
-        if child_count:
+        profile = next(
+            (item for item in self.config["profiles"] if item["id"] == self.session_profile),
+            {"process_names": []})
+        matches = core.match_profile_processes(
+            details, profile.get("process_names", []))
+        if matches:
+            names = ", ".join(sorted({item["matched_name"] for item in matches}))[:160]
+            self.widgets["activity"].set_text(
+                "Exécutable configuré détecté : " + names)
+        elif child_count:
             names = ", ".join(item["name"] for item in details if item["pid"] != self.launch_pid)[:160]
             self.widgets["activity"].set_text(
                 "Processus associés actifs : {} — {}".format(child_count, names))
