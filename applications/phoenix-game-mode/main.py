@@ -200,6 +200,8 @@ class GamingMode(Gtk.Application):
         window.present()
         self._load_selected_profile()
         self._refresh_performance_capabilities()
+        if self.performance_session.has_pending_session():
+            GLib.idle_add(self._offer_pending_performance_recovery)
         self._refresh_metrics()
         GLib.timeout_add_seconds(2, self._refresh_metrics)
 
@@ -302,7 +304,52 @@ class GamingMode(Gtk.Application):
         self._refresh_performance_capabilities()
 
     def _on_restore_performance_clicked(self, _button):
-        self._restore_performance_session()
+        self._confirm_performance_recovery()
+
+    def _offer_pending_performance_recovery(self):
+        self._confirm_performance_recovery(startup=True)
+        return GLib.SOURCE_REMOVE
+
+    def _confirm_performance_recovery(self, startup=False):
+        inspection = self.performance_session.inspect_pending_session()
+        if inspection["status"] == "none":
+            self.widgets["status"].set_text("Aucune récupération en attente.")
+            self._refresh_performance_capabilities()
+            return
+        if inspection["status"] == "invalid":
+            self.widgets["status"].set_text(
+                "État de récupération illisible ou non reconnu ; aucun réglage n’a été modifié. "
+                "Le fichier est conservé pour diagnostic.")
+            return
+        details = (
+            str(inspection["restorable"]) + " réglage(s) encore à la valeur appliquée par Phoenix ; "
+            + str(inspection["already_original"]) + " déjà revenu(s) à l’ancienne valeur ; "
+            + str(len(inspection["conflicts"])) + " conflit(s) ou interface(s) indisponible(s)."
+        )
+        if inspection["conflicts"]:
+            details += "\nLes réglages divergents seront préservés, sans être écrasés."
+        message = (
+            "Une session temporaire de performances semble avoir été interrompue. "
+            "Phoenix a inspecté l’état enregistré sans rien modifier.\n\n"
+            + details
+            + "\n\nSi tu confirmes, Phoenix restaurera uniquement les valeurs encore égales "
+            "à celles qu’il avait appliquées. Les autres resteront inchangées."
+        )
+        dialog = Gtk.MessageDialog(
+            transient_for=self.window, modal=True,
+            message_type=Gtk.MessageType.WARNING,
+            buttons=Gtk.ButtonsType.CANCEL,
+            text=("Récupération d’une session interrompue"
+                  if startup else "Confirmer la restauration"))
+        dialog.set_secondary_text(message)
+        dialog.add_button("Restaurer les valeurs sûres", Gtk.ResponseType.ACCEPT)
+        dialog.connect("response", self._on_performance_recovery_response)
+        dialog.present()
+
+    def _on_performance_recovery_response(self, dialog, response):
+        dialog.destroy()
+        if response == Gtk.ResponseType.ACCEPT:
+            self._restore_performance_session()
 
     def _restore_performance_session(self):
         try:
