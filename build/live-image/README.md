@@ -28,6 +28,7 @@ Le dossier `config/includes.chroot/` ajoute quelques fichiers à l'image :
 - `xfce4-panel.xml` définit une barre inférieure compacte : menu Whisker Phoenix, fenêtres ouvertes en icônes, zone de notification, horloge et plugin d'historique des notifications.
 - `panel/whiskermenu-1.rc` configure les favoris, la recherche, les catégories et les commandes de session.
 - `xfce4-notifyd.xml` fournit des préférences de départ pour les notifications.
+- `xfce4-keyboard-shortcuts.xml` associe `Super+G` (touche Windows + G) à l'application Phoenix Gaming Mode installée dans `/usr/share/phoenix-game-mode/`. La configuration est copiée depuis `/etc/skel` pour la session Live ; le déclenchement réel doit encore être vérifié dans XFCE.
 
 Whisker Menu est fourni par le paquet Debian `xfce4-whiskermenu-plugin`. XFCE Notify Daemon fournit le serveur de notifications et le plugin de journal. La configuration exacte et l'identifiant du plugin doivent être validés dans l'ISO Debian 13.
 
