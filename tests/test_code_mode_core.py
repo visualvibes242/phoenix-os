@@ -15,6 +15,7 @@ from core import (
     WorkspaceCatalog,
     WorkspaceSpec,
     analyze_project_directory,
+    inspect_project_environment,
     build_launch_command,
     launch_tool,
     validate_project_directory,
@@ -190,6 +191,60 @@ class ProjectAnalysisTests(unittest.TestCase):
     def test_invalid_project_path_is_rejected(self):
         with self.assertRaises(ValueError):
             analyze_project_directory("/path/that/does/not/exist/phoenix")
+
+
+class ProjectEnvironmentTests(unittest.TestCase):
+    def test_python_manifest_without_environment_gets_isolation_recommendation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / "pyproject.toml").touch()
+            with patch("core.subprocess.run", side_effect=[
+                unittest.mock.Mock(returncode=0, stdout="Python 3.12.1", stderr=""),
+                unittest.mock.Mock(returncode=0, stdout="v22.1.0", stderr=""),
+                unittest.mock.Mock(returncode=0, stdout="10.8.0", stderr=""),
+            ]):
+                result = inspect_project_environment(directory)
+        self.assertEqual(result.python_manifest, "pyproject.toml")
+        self.assertIsNone(result.python_environment)
+        self.assertTrue(any(".venv" in item for item in result.recommendations))
+
+    def test_node_lockfile_selects_non_script_install_recommendation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "package.json").touch()
+            (root / "package-lock.json").touch()
+            with patch("core.subprocess.run", side_effect=[
+                unittest.mock.Mock(returncode=0, stdout="Python 3.12.1", stderr=""),
+                unittest.mock.Mock(returncode=0, stdout="v22.1.0", stderr=""),
+                unittest.mock.Mock(returncode=0, stdout="10.8.0", stderr=""),
+            ]):
+                result = inspect_project_environment(root)
+        self.assertEqual(result.node_lockfile, "package-lock.json")
+        self.assertTrue(any("npm ci --ignore-scripts" in item for item in result.recommendations))
+
+    def test_existing_environments_are_detected_without_installing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "requirements.txt").touch()
+            (root / ".venv").mkdir()
+            (root / "package.json").touch()
+            (root / "node_modules").mkdir()
+            with patch("core.subprocess.run", return_value=unittest.mock.Mock(
+                returncode=0, stdout="version", stderr=""
+            )):
+                result = inspect_project_environment(root)
+        self.assertEqual(result.python_environment, ".venv")
+        self.assertTrue(result.node_modules_present)
+        self.assertTrue(any("existe déjà" in item for item in result.recommendations))
+
+    def test_unknown_project_has_no_installation_plan(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with patch("core.subprocess.run", return_value=unittest.mock.Mock(
+                returncode=0, stdout="version", stderr=""
+            )):
+                result = inspect_project_environment(directory)
+        self.assertEqual(result.recommendations, (
+            "Aucun manifeste Python ou Node.js reconnu ; aucune préparation proposée.",
+        ))
 
 
 if __name__ == "__main__":
