@@ -332,6 +332,41 @@ def match_new_user_processes(snapshot, baseline, configured_names, uid):
 
 
 
+
+def collect_game_window_pids(snapshot, tracked_processes, configured_names,
+                             delegated_processes=None):
+    """Return PIDs trusted for fullscreen focus, excluding launcher-only windows.
+
+    A configured executable is trusted only while its PID/start-time pair is
+    still present in the current snapshot. Its descendants are included to
+    support games that delegate rendering to helper processes. Explicitly
+    matched delegated processes are also accepted after the same validation.
+    """
+    tracked_processes = tracked_processes or {}
+    delegated_processes = delegated_processes or {}
+    tracked = {
+        pid for pid, starttime in tracked_processes.items()
+        if pid in snapshot and snapshot[pid].get("starttime") == starttime
+    }
+    delegated = {
+        pid for pid, starttime in delegated_processes.items()
+        if pid in snapshot and snapshot[pid].get("starttime") == starttime
+    }
+    tracked_details = [snapshot[pid] for pid in tracked]
+    matched = match_profile_processes(tracked_details, configured_names)
+    trusted = {item["pid"] for item in matched} | delegated
+    changed = True
+    while changed:
+        changed = False
+        for pid in tracked:
+            if pid in trusted:
+                continue
+            if snapshot[pid].get("ppid") in trusted:
+                trusted.add(pid)
+                changed = True
+    return trusted
+
+
 def is_game_fullscreen_window(window_info, game_pids):
     """Match an X11 fullscreen active window only to a currently tracked game PID."""
     if not isinstance(window_info, dict) or window_info.get("fullscreen") is not True:
