@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Phoenix Gaming Mode — GTK4 profile launcher prototype."""
 import os
+import time
 import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gio, GLib, Gtk
@@ -32,6 +33,8 @@ class GamingMode(Gtk.Application):
         self.session_profile = None
         self.process_baseline = {}
         self.delegated_processes = {}
+        self.steam_game_seen = False
+        self.launcher_finished_at = None
 
     def do_activate(self):
         window = Gtk.ApplicationWindow(application=self)
@@ -249,6 +252,8 @@ class GamingMode(Gtk.Application):
         self.delegated_processes = {
             item["pid"]: item["starttime"] for item in delegated_matches
         }
+        if delegated_matches:
+            self.steam_game_seen = True
         if matches:
             names = ", ".join(sorted({item["matched_name"] for item in matches}))[:160]
             self.widgets["activity"].set_text(
@@ -270,12 +275,23 @@ class GamingMode(Gtk.Application):
         elif details:
             self.widgets["activity"].set_text("Activité : processus associé encore actif.")
         elif self.launcher_finished and not self.delegated_processes:
+            waiting_for_steam = (
+                self.session_profile == "steam" and not self.steam_game_seen
+                and self.launcher_finished_at is not None
+                and time.monotonic() - self.launcher_finished_at < 90
+            )
+            if waiting_for_steam:
+                self.widgets["activity"].set_text(
+                    "Activité : attente d’un jeu lancé par Steam (fenêtre de détection de 90 s).")
+                return GLib.SOURCE_CONTINUE
             self.widgets["activity"].set_text("Activité : session terminée.")
             self.launch_pid = None
             self.tracked_processes = {}
             self.process_baseline = {}
             self.delegated_processes = {}
             self.session_profile = None
+            self.steam_game_seen = False
+            self.launcher_finished_at = None
             return GLib.SOURCE_REMOVE
         else:
             self.widgets["activity"].set_text("Activité : attente du premier relevé de processus…")
@@ -288,6 +304,7 @@ class GamingMode(Gtk.Application):
             status = "surveillance interrompue : " + str(error)
         self.process = None
         self.launcher_finished = True
+        self.launcher_finished_at = time.monotonic()
         self.widgets["status"].set_text(
             "Le lanceur de « " + profile_name + " » " + status +
             ". Vérification des processus enfants encore actifs.")
