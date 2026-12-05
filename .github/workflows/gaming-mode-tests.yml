@@ -5,12 +5,12 @@ on:
     branches: [docs/project-foundation]
     paths:
       - "applications/phoenix-game-mode/**"
-      - "tests/test_game_mode_core.py"
+      - "tests/test_game_mode_*.py"
       - ".github/workflows/gaming-mode-tests.yml"
   pull_request:
     paths:
       - "applications/phoenix-game-mode/**"
-      - "tests/test_game_mode_core.py"
+      - "tests/test_game_mode_core.py tests/test_game_mode_shortcut.py"
       - ".github/workflows/gaming-mode-tests.yml"
   workflow_dispatch:
 
@@ -25,4 +25,4 @@ jobs:
       - name: Compile Python sources
         run: python -m py_compile applications/phoenix-game-mode/core.py applications/phoenix-game-mode/main.py tests/test_game_mode_core.py
       - name: Run unit tests
-        run: python -m unittest discover -s tests -p "test_game_mode_core.py" -v
+        run: python -m unittest discover -s tests -p "test_game_mode_*.py" -v
