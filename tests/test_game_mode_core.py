@@ -678,5 +678,24 @@ class GamingModeCoreTests(unittest.TestCase):
             self.assertEqual(governor.read_text(encoding="ascii"), "powersave")
 
 
+    def test_cpu_governor_restore_recovers_prepared_transaction_after_interruption(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root, governor = self._make_fake_cpufreq(
+                directory, current="performance")
+            state = Path(directory) / "state.json"
+            state.write_text(json.dumps({
+                "version": 1, "status": "prepared", "profile": "performance",
+                "backend": "cpufreq",
+                "entries": [{"cpu": "cpu0", "original": "powersave",
+                             "target": "performance"}],
+            }), encoding="utf-8")
+            session = core.CpuGovernorSession(
+                state, root, access=lambda _path, _mode: True)
+            result = session.restore()
+            self.assertEqual(result["status"], "restored")
+            self.assertEqual(governor.read_text(encoding="ascii").strip(), "powersave")
+            self.assertFalse(state.exists())
+
+
 if __name__ == "__main__":
     unittest.main()
