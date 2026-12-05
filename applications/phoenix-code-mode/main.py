@@ -10,8 +10,8 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gio, GLib, Gtk
 
-from core import (ToolCatalog, WorkspaceCatalog, analyze_project_directory, inspect_project_environment, build_preparation_actions, start_preparation, launch_tool, validate_project_directory)
-from history import ProjectHistory
+from core import (ToolCatalog, WorkspaceCatalog, WorkspaceSpec, DEFAULT_WORKSPACES, analyze_project_directory, inspect_project_environment, build_preparation_actions, start_preparation, launch_tool, validate_project_directory)
+from history import ProjectHistory\nfrom custom_profiles import CustomWorkspaceStore
 
 CSS = """
 window { background: #15191F; color: #E8EDF3; }
@@ -49,7 +49,7 @@ class PhoenixCodeMode(Gtk.Application):
         self.project_history = ProjectHistory()
         self.history_container = None
         self.active_workspace_id = None
-        self.workspace_container = None
+        self.workspace_container = None\n        self.custom_profile_container = None\n        self.profile_name_entry = None\n        self.profile_id_entry = None\n        self.profile_description_entry = None\n        self.profile_tool_checks = {}
         self.project_path: Path | None = None
         self.analysis_container = None
         self.environment_container = None
@@ -61,6 +61,17 @@ class PhoenixCodeMode(Gtk.Application):
         self.project_labels = []
         self.nav_buttons = {}
         self.tool_cards = {}
+
+    def _reload_workspace_catalog(self):
+        try:
+            custom = self.custom_profile_store.list_profiles()
+            self.workspace_catalog = WorkspaceCatalog(
+                self.catalog, (*DEFAULT_WORKSPACES, *custom)
+            )
+            self.profile_load_error = None
+        except (OSError, ValueError) as error:
+            self.workspace_catalog = WorkspaceCatalog(self.catalog)
+            self.profile_load_error = str(error)
 
     def do_activate(self):
         if self.window is not None:
@@ -235,9 +246,50 @@ class PhoenixCodeMode(Gtk.Application):
         workspace.append(self.workspace_container)
         self._render_workspace_profiles()
         page.append(workspace)
+
+        custom_card = self._card(
+            "Créer un profil personnalisé",
+            "Compose un espace de travail avec les outils installés ou à installer plus tard. "
+            "Enregistrer un profil ne lance aucun outil.",
+        )
+        self.profile_name_entry = Gtk.Entry()
+        self.profile_name_entry.set_placeholder_text("Nom du profil (ex. Développement Cisco)")
+        custom_card.append(self.profile_name_entry)
+        self.profile_id_entry = Gtk.Entry()
+        self.profile_id_entry.set_placeholder_text("Identifiant (ex. cisco-dev)")
+        custom_card.append(self.profile_id_entry)
+        self.profile_description_entry = Gtk.Entry()
+        self.profile_description_entry.set_placeholder_text("Description courte")
+        custom_card.append(self.profile_description_entry)
+        tools_heading = Gtk.Label(label="Outils inclus", xalign=0)
+        tools_heading.add_css_class("card-title")
+        custom_card.append(tools_heading)
+        self.profile_tool_checks = {}
+        for spec in self.catalog.list_tools():
+            check = Gtk.CheckButton(label=spec.name)
+            self.profile_tool_checks[spec.tool_id] = check
+            custom_card.append(check)
+        save_profile = Gtk.Button(label="Enregistrer ce profil")
+        save_profile.add_css_class("suggested-action")
+        save_profile.set_halign(Gtk.Align.START)
+        save_profile.connect("clicked", self._save_custom_profile)
+        custom_card.append(save_profile)
+        self.custom_profile_container = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=7)
+        custom_card.append(self.custom_profile_container)
+        self._render_custom_profiles()
+        page.append(custom_card)
+        if self.profile_load_error:
+            warning = Gtk.Label(
+                label=f"Profils personnalisés non chargés : {self.profile_load_error}",
+                xalign=0, wrap=True,
+            )
+            warning.add_css_class("status-missing")
+            page.append(warning)
         return scroll
 
     def _render_workspace_profiles(self):
+        while self.workspace_container.get_first_child() is not None:
+            self.workspace_container.remove(self.workspace_container.get_first_child())
         for workspace in self.workspace_catalog.list_workspaces():
             card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
             card.add_css_class("card")
@@ -252,6 +304,96 @@ class PhoenixCodeMode(Gtk.Application):
             card.append(description)
             card.append(select)
             self.workspace_container.append(card)
+
+    def _render_custom_profiles(self):
+        if self.custom_profile_container is None:
+            return
+        while self.custom_profile_container.get_first_child() is not None:
+            self.custom_profile_container.remove(self.custom_profile_container.get_first_child())
+        try:
+            profiles = self.custom_profile_store.list_profiles()
+        except (OSError, ValueError) as error:
+            label = Gtk.Label(
+                label=f"Impossible de lire les profils : {error}. Le fichier est conservé.",
+                xalign=0, wrap=True,
+            )
+            label.add_css_class("status-missing")
+            self.custom_profile_container.append(label)
+            return
+        heading = Gtk.Label(label="Mes profils personnalisés", xalign=0)
+        heading.add_css_class("card-title")
+        self.custom_profile_container.append(heading)
+        if not profiles:
+            self.custom_profile_container.append(Gtk.Label(label="Aucun profil personnalisé.", xalign=0))
+        for profile in profiles:
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            label = Gtk.Label(label=f"{profile.name} · {profile.workspace_id}", xalign=0)
+            label.set_hexpand(True)
+            label.set_wrap(True)
+            show = Gtk.Button(label="Afficher")
+            show.connect("clicked", self._select_workspace, profile.workspace_id)
+            remove = Gtk.Button(label="Supprimer")
+            remove.connect("clicked", self._confirm_remove_custom_profile, profile.workspace_id)
+            row.append(label)
+            row.append(show)
+            row.append(remove)
+            self.custom_profile_container.append(row)
+
+    def _save_custom_profile(self, _button):
+        name = self.profile_name_entry.get_text().strip()
+        workspace_id = self.profile_id_entry.get_text().strip()
+        description = self.profile_description_entry.get_text().strip()
+        tool_ids = tuple(
+            tool_id for tool_id, check in self.profile_tool_checks.items()
+            if check.get_active()
+        )
+        try:
+            profile = WorkspaceSpec(workspace_id, name, description, tool_ids)
+            self.custom_profile_store.save_profile(
+                profile, {item.tool_id for item in self.catalog.list_tools()}
+            )
+            self._reload_workspace_catalog()
+            self._render_workspace_profiles()
+            self._render_custom_profiles()
+            self.profile_name_entry.set_text("")
+            self.profile_id_entry.set_text("")
+            self.profile_description_entry.set_text("")
+            for check in self.profile_tool_checks.values():
+                check.set_active(False)
+            self._set_status(f"Profil « {name} » enregistré localement.")
+        except (OSError, ValueError) as error:
+            self._set_status(f"Profil non enregistré : {error}")
+
+    def _confirm_remove_custom_profile(self, _button, workspace_id):
+        dialog = Gtk.MessageDialog(
+            transient_for=self.window, modal=True,
+            message_type=Gtk.MessageType.WARNING,
+            buttons=Gtk.ButtonsType.NONE,
+            text="Supprimer ce profil personnalisé ?",
+        )
+        dialog.set_secondary_text(
+            "Seule la définition locale du profil sera supprimée. "
+            "Les projets, fichiers et outils ne seront pas touchés."
+        )
+        dialog.add_button("Annuler", Gtk.ResponseType.CANCEL)
+        dialog.add_button("Supprimer", Gtk.ResponseType.ACCEPT)
+        dialog.connect("response", self._on_remove_custom_profile_response, workspace_id)
+        dialog.present()
+
+    def _on_remove_custom_profile_response(self, dialog, response, workspace_id):
+        dialog.destroy()
+        if response != Gtk.ResponseType.ACCEPT:
+            return
+        try:
+            self.custom_profile_store.remove_profile(workspace_id)
+            if self.active_workspace_id == workspace_id:
+                self.active_workspace_id = None
+            self._reload_workspace_catalog()
+            self._render_workspace_profiles()
+            self._render_custom_profiles()
+            self._set_status("Profil personnalisé supprimé.")
+        except (OSError, ValueError) as error:
+            self._set_status(f"Suppression impossible : {error}")
 
     def _select_workspace(self, _button, workspace_id):
         try:
