@@ -52,9 +52,9 @@ class GamingMode(Gtk.Application):
 
         metrics = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         metrics.add_css_class("card")
-        self.widgets["cpu_metric"] = Gtk.Label(label="CPU\\n—", xalign=0)
-        self.widgets["memory_metric"] = Gtk.Label(label="RAM\\n—", xalign=0)
-        self.widgets["temperature_metric"] = Gtk.Label(label="Température\\n—", xalign=0)
+        self.widgets["cpu_metric"] = Gtk.Label(label="CPU\n—", xalign=0)
+        self.widgets["memory_metric"] = Gtk.Label(label="RAM\n—", xalign=0)
+        self.widgets["temperature_metric"] = Gtk.Label(label="Température\n—", xalign=0)
         for metric in ("cpu_metric", "memory_metric", "temperature_metric"):
             self.widgets[metric].set_hexpand(True)
             metrics.append(self.widgets[metric])
@@ -128,13 +128,13 @@ class GamingMode(Gtk.Application):
             self.previous_cpu = metrics["cpu_counters"]
             cpu = metrics["cpu_percent"]
             self.widgets["cpu_metric"].set_text(
-                "CPU\\n" + (str(cpu) + " %" if cpu is not None else "Mesure…"))
+                "CPU\n" + (str(cpu) + " %" if cpu is not None else "Mesure…"))
             memory = metrics["memory"]
             self.widgets["memory_metric"].set_text(
-                "RAM\\n" + "{} / {} Mio ({} %)".format(memory["used_mib"], memory["total_mib"], memory["percent"]))
+                "RAM\n" + "{} / {} Mio ({} %)".format(memory["used_mib"], memory["total_mib"], memory["percent"]))
             temperature = metrics["temperature_c"]
             self.widgets["temperature_metric"].set_text(
-                "Température\\n" + ("{} °C".format(temperature) if temperature is not None else "Non disponible"))
+                "Température\n" + ("{} °C".format(temperature) if temperature is not None else "Non disponible"))
             self.widgets["metrics_note"].set_text(
                 "Mesures locales actualisées toutes les 2 secondes. Température : capteur système disponible uniquement.")
         except (OSError, ValueError) as error:
