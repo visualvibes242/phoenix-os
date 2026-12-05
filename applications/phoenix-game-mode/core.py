@@ -330,6 +330,57 @@ def read_gpu_status(sys_root="/sys", previous=None):
             "engine_metrics_available": any(item["engines"] for item in devices)}
 
 
+
+def _run_graphics_probe(command, args):
+    executable = shutil.which(command)
+    if not executable:
+        return {"available": False, "reason": "outil absent", "output": ""}
+    try:
+        result = subprocess.run(
+            [executable, *args], capture_output=True, text=True,
+            timeout=2, check=False, env=os.environ.copy())
+    except (OSError, subprocess.TimeoutExpired):
+        return {"available": True, "reason": "sonde indisponible ou délai dépassé", "output": ""}
+    output = (result.stdout or "") + "\\n" + (result.stderr or "")
+    return {"available": result.returncode == 0, "reason": (
+        "ok" if result.returncode == 0 else "sonde en échec"), "output": output}
+
+
+def detect_graphics_renderers():
+    """Identify active OpenGL/Vulkan renderers without changing graphics settings."""
+    gl = _run_graphics_probe("glxinfo", ["-B"])
+    vk = _run_graphics_probe("vulkaninfo", ["--summary"])
+
+    def extract(output, prefixes):
+        for line in output.splitlines():
+            stripped = line.strip()
+            for prefix in prefixes:
+                if stripped.lower().startswith(prefix.lower()):
+                    return stripped.split(":", 1)[-1].strip()
+        return None
+
+    gl_vendor = extract(gl["output"], ("OpenGL vendor string:",))
+    gl_renderer = extract(gl["output"], ("OpenGL renderer string:",))
+    gl_version = extract(gl["output"], ("OpenGL core profile version string:",
+                                        "OpenGL version string:"))
+    vk_device = extract(vk["output"], ("deviceName =", "GPU0:"))
+    vk_driver = extract(vk["output"], ("driverName =",))
+    software_tokens = ("llvmpipe", "softpipe", "swrast", "lavapipe", "swiftshader")
+    gl_software = (any(token in (gl_renderer or "").lower() for token in software_tokens)
+                   if gl_renderer else None)
+    vk_software = (any(token in ((vk_device or "") + " " + (vk_driver or "")).lower()
+                       for token in software_tokens)
+                   if vk_device or vk_driver else None)
+    return {
+        "opengl": {"available": gl["available"], "reason": gl["reason"],
+                   "vendor": gl_vendor, "renderer": gl_renderer, "version": gl_version,
+                   "software_renderer": gl_software},
+        "vulkan": {"available": vk["available"], "reason": vk["reason"],
+                   "device": vk_device, "driver": vk_driver,
+                   "software_renderer": vk_software},
+    }
+
+
 def format_mib(byte_count):
     """Format a non-negative byte count as MiB, or return an unavailable marker."""
     if not isinstance(byte_count, int) or byte_count < 0:
