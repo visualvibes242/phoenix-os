@@ -223,6 +223,82 @@ def analyze_project_directory(path: str | Path) -> ProjectAnalysis:
     )
 
 
+
+@dataclass(frozen=True)
+class ProjectEnvironment:
+    """Read-only summary of language runtimes and existing project environments."""
+    python_version: str | None
+    node_version: str | None
+    npm_version: str | None
+    python_manifest: str | None
+    python_environment: str | None
+    node_manifest: str | None
+    node_lockfile: str | None
+    node_modules_present: bool
+    recommendations: tuple[str, ...]
+
+
+def inspect_project_environment(path: str | Path) -> ProjectEnvironment:
+    """Inspect known filenames and runtime versions; never installs or executes project code."""
+    import sys
+
+    project = validate_project_directory(path)
+    names = {entry.name for entry in project.iterdir()}
+
+    def version(command: list[str]) -> str | None:
+        try:
+            result = subprocess.run(
+                command, cwd=project, shell=False, capture_output=True,
+                text=True, timeout=3, check=False,
+            )
+        except (OSError, subprocess.SubprocessError):
+            return None
+        if result.returncode != 0:
+            return None
+        output = (result.stdout or result.stderr).strip().splitlines()
+        return output[0][:120] if output else None
+
+    python_version = version([sys.executable, "--version"])
+    node_version = version(["node", "--version"])
+    npm_version = version(["npm", "--version"])
+
+    python_manifests = ("pyproject.toml", "requirements.txt", "Pipfile", "setup.py", "setup.cfg")
+    python_manifest = next((name for name in python_manifests if name in names), None)
+    python_environment = next(
+        (name for name in (".venv", "venv", "env") if (project / name).is_dir()),
+        None,
+    )
+    node_manifest = "package.json" if "package.json" in names else None
+    node_lockfile = next(
+        (name for name in ("package-lock.json", "pnpm-lock.yaml", "yarn.lock") if name in names),
+        None,
+    )
+    node_modules_present = (project / "node_modules").is_dir()
+
+    recommendations: list[str] = []
+    if python_manifest and not python_environment:
+        recommendations.append("Python : créer un environnement isolé .venv avant d'installer les dépendances.")
+    elif python_manifest and python_environment:
+        recommendations.append(f"Python : environnement existant détecté ({python_environment}). Vérifier son interpréteur avant utilisation.")
+    if node_manifest and not node_modules_present:
+        if node_lockfile == "package-lock.json":
+            recommendations.append("Node.js : installer depuis le verrouillage avec « npm ci --ignore-scripts » après confirmation.")
+        elif node_lockfile == "pnpm-lock.yaml":
+            recommendations.append("Node.js : utiliser pnpm install --ignore-scripts après confirmation.")
+        elif node_lockfile == "yarn.lock":
+            recommendations.append("Node.js : utiliser yarn install --ignore-scripts après confirmation.")
+        else:
+            recommendations.append("Node.js : aucun verrouillage détecté ; examiner package.json avant toute installation.")
+    elif node_manifest and node_modules_present:
+        recommendations.append("Node.js : node_modules existe déjà ; vérifier la cohérence des dépendances.")
+    if not python_manifest and not node_manifest:
+        recommendations.append("Aucun manifeste Python ou Node.js reconnu ; aucune préparation proposée.")
+    return ProjectEnvironment(
+        python_version, node_version, npm_version, python_manifest,
+        python_environment, node_manifest, node_lockfile,
+        node_modules_present, tuple(recommendations),
+    )
+
 def validate_project_directory(path: str | Path) -> Path:
     """Resolve an existing project directory; never create or execute anything."""
     if not isinstance(path, (str, Path)) or not str(path).strip():
