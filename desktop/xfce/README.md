@@ -2,74 +2,40 @@
 
 ## Objectif visuel
 
-La direction artistique et les règles communes sont détaillées dans [le système visuel Phoenix](../../docs/design-system.md). Ce document distingue les choix déjà présents dans le prototype des éléments encore à concevoir et à valider.
+La direction artistique est définie dans [le système visuel Phoenix](../../docs/design-system.md). La référence combine la clarté de Windows 11, la navigation orientée gaming de SteamOS et une touche futuriste discrète. Pas de néons omniprésents, de dégradés décoratifs ni d'effets « IA ».
 
-Construire un bureau familier et personnalisable, inspiré de Windows 11 et de SteamOS sans les copier : barre compacte en bas, éléments visuellement équilibrés, fond sombre, accent Phoenix orange discret et animations sobres.
+## Thème Phoenix intégré au prototype
 
-## Raccourcis clavier
+Le thème local est installé dans `build/live-image/config/includes.chroot/usr/share/themes/Phoenix/` :
+- `gtk-3.0/gtk.css` : palette et composants GTK 3 ;
+- `gtk-4.0/gtk.css` : mêmes tokens pour GTK 4 ;
+- `xfwm4/themerc` : décorations de fenêtres ;
+- `index.theme` : métadonnées du thème.
 
-La convention de raccourcis Phoenix est décrite dans [keyboard-shortcuts.md](../../docs/keyboard-shortcuts.md). Les combinaisons y sont classées entre actions déjà fournies par XFCE, intégrations à réaliser et réservations futures. Elles ne seront activées par défaut qu'après vérification des conflits et tests sur une session XFCE/Xfwm4.
+Le profil Live sélectionne maintenant le thème GTK **Phoenix** et les décorations Xfwm4 **Phoenix**. Les tokens reprennent la palette approuvée : `#15191F`, `#202630`, `#303B49`, `#E8EDF3`, `#F08A36`, `#75B99A` et `#D8B66A`. L'orange est réservé aux actions principales et au focus.
+
+Les icônes et le curseur Adwaita restent provisoires. Aucun jeu d'icônes Phoenix personnalisé n'est encore intégré.
 
 ## Menu Phoenix — premier profil
 
-Le prototype utilise **Whisker Menu**, fourni par Debian 13 via le paquet `xfce4-whiskermenu-plugin`.
-
-- nom du bouton : Phoenix ;
-- recherche intégrée ;
-- catégories d'applications ;
-- favoris réorganisables ;
-- applications récemment lancées ;
-- accès aux paramètres, au verrouillage et à la déconnexion ;
-- favoris initiaux : gestionnaire de fichiers, terminal et gestionnaire de paramètres XFCE.
-
-Le moteur recherche les applications et leurs descriptions ; il ne constitue pas encore la recherche globale Phoenix de fichiers, réglages et commandes.
+Le prototype utilise **Whisker Menu**, fourni par Debian 13 via `xfce4-whiskermenu-plugin` : recherche intégrée, catégories, favoris réorganisables, applications récentes et accès aux paramètres/verrouillage/déconnexion. Son moteur ne constitue pas encore la recherche globale Phoenix.
 
 ## Notifications et contrôles rapides
 
-La direction fonctionnelle est décrite dans [notification-center.md](notification-center.md).
+Le prototype s'appuie sur XFCE Notify Daemon et son plugin d'historique. L'interface Phoenix finale conservera deux onglets distincts : **Notifications** et **Contrôles rapides**.
 
-Le prototype s'appuie sur XFCE Notify Daemon :
-- notifications standard via D-Bus ;
-- préférences initiales dans `xfce4-notifyd.xml` ;
-- plugin d'historique ajouté à la barre.
-
-L'interface Phoenix finale conservera deux onglets séparés :
-1. **Notifications** : historique, regroupement par application, priorités et Ne pas déranger.
-2. **Contrôles rapides** : Wi-Fi, Bluetooth, audio, luminosité, Game Mode, profils d'alimentation et paramètres.
-
-**Important :** les deux onglets Phoenix ne sont pas encore développés. Les bascules de contrôle rapide ne sont pas encore reliées aux services système. Le plugin d'historique et les paramètres Notifyd doivent être vérifiés sur l'ISO.
+**Important :** les deux onglets Phoenix ne sont pas encore développés et les bascules ne sont pas encore reliées aux services système.
 
 ## État du prototype Live
 
-La configuration initiale est injectée depuis :
+La configuration est injectée depuis `build/live-image/config/includes.chroot/etc/skel/.config/xfce4/`. Elle comprend le fond SVG Phoenix, le thème GTK 3/4 Phoenix, les décorations Xfwm4 Phoenix, la barre inférieure compacte, le menu Whisker renommé et les plugins de barre habituels.
 
-`build/live-image/config/includes.chroot/etc/skel/.config/xfce4/`
+## Limites et validation
 
-Elle comprend :
-- fond d'écran Phoenix SVG ;
-- thème GTK sombre Adwaita et icônes Adwaita ;
-- barre XFCE inférieure compacte ;
-- menu Whisker configuré avec le nom Phoenix ;
-- fenêtres ouvertes sous forme d'icônes ;
-- zone de notification, horloge et plugin d'historique des notifications ;
-- préférences de base du démon de notifications.
+- Le menu utilise encore l'apparence et le moteur standard de Whisker.
+- Les icônes et le curseur Adwaita sont des solutions provisoires.
+- La recherche globale, le centre de notifications Phoenix et ses contrôles rapides restent à développer.
+- Le thème vient d'être intégré aux fichiers de l'image, mais son rendu réel doit être vérifié dans une session Debian 13 XFCE.
+- Le thème clair, les icônes Phoenix et la personnalisation unifiée restent à concevoir.
 
-La barre utilise les plugins `whiskermenu`, `tasklist`, `systray`, `clock` et le plugin d'historique XFCE.
-
-## Limites connues
-
-- Le menu utilise encore l'apparence standard de Whisker.
-- Les favoris doivent être vérifiés par rapport aux fichiers .desktop présents dans l'image.
-- La recherche globale Win+F et les actions système Phoenix ne sont pas encore implémentées.
-- Le centre de notifications Phoenix et ses contrôles rapides restent à développer.
-- Le rendu, le centrage, les plugins et la résolution 1366×768 doivent être validés sur l'ISO.
-
-## Prochaines étapes
-
-1. Construire l'ISO et valider barre, menu et notifications.
-2. Ajuster dimensions, espacement, icônes et comportement.
-3. Développer le panneau Phoenix à deux onglets et connecter les services système.
-4. Développer la recherche globale.
-5. Créer progressivement le thème GTK et les ressources visuelles Phoenix.
-
-Ne pas déclarer une fonction comme opérationnelle avant qu'elle ait été construite et testée.
+Ne pas déclarer un rendu comme validé avant la construction et le test de l'ISO, notamment à 1366×768.
