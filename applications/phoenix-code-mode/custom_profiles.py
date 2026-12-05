@@ -113,6 +113,88 @@ class CustomWorkspaceStore:
             raise ValueError("Profil personnalisé introuvable")
         self._write(updated)
 
+    def export_profiles(self, destination: str | Path) -> int:
+        profiles = self._load()
+        target = Path(destination).expanduser()
+        payload = {
+            "version": self.VERSION,
+            "profiles": [{
+                "workspace_id": item.workspace_id,
+                "name": item.name,
+                "description": item.description,
+                "tool_ids": list(item.tool_ids),
+            } for item in profiles],
+        }
+        target.parent.mkdir(parents=True, exist_ok=True)
+        fd, temporary = tempfile.mkstemp(prefix=".phoenix-profiles-", dir=target.parent)
+        try:
+            os.fchmod(fd, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                json.dump(payload, handle, ensure_ascii=False, indent=2)
+                handle.write("\n")
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temporary, target)
+            try:
+                target.chmod(0o600)
+            except OSError:
+                pass
+        except Exception:
+            try:
+                os.unlink(temporary)
+            except OSError:
+                pass
+            raise
+        return len(profiles)
+
+    def preview_import(self, source: str | Path, valid_tool_ids: set[str]) -> tuple[WorkspaceSpec, ...]:
+        path = Path(source).expanduser()
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+            raise ValueError("Fichier d'importation illisible ou JSON invalide") from exc
+        if not isinstance(data, dict) or data.get("version") != self.VERSION:
+            raise ValueError("Format ou version de fichier non pris en charge")
+        entries = data.get("profiles")
+        if not isinstance(entries, list) or not entries or len(entries) > self.MAX_PROFILES:
+            raise ValueError("Le fichier doit contenir entre 1 et 30 profils")
+        imported = []
+        seen = set()
+        reserved = {item.workspace_id for item in DEFAULT_WORKSPACES}
+        for item in entries:
+            if not isinstance(item, dict):
+                raise ValueError("Entrée de profil invalide")
+            if (not isinstance(item.get("workspace_id"), str)
+                or not isinstance(item.get("name"), str)
+                or not isinstance(item.get("description"), str)
+                or not isinstance(item.get("tool_ids"), list)
+                or not all(isinstance(tool_id, str) for tool_id in item["tool_ids"])):
+                raise ValueError("Champs de profil invalides")
+            profile = WorkspaceSpec(item["workspace_id"], item["name"], item["description"], tuple(item["tool_ids"]))
+            if not self.ID_PATTERN.fullmatch(profile.workspace_id) or profile.workspace_id in seen or profile.workspace_id in reserved:
+                raise ValueError(f"Identifiant invalide ou réservé : {profile.workspace_id}")
+            if not profile.name.strip() or len(profile.name) > 60 or len(profile.description) > 240:
+                raise ValueError(f"Nom ou description invalide : {profile.workspace_id}")
+            if len(profile.tool_ids) > 20 or len(set(profile.tool_ids)) != len(profile.tool_ids):
+                raise ValueError(f"Liste d'outils invalide : {profile.workspace_id}")
+            unknown = set(profile.tool_ids) - valid_tool_ids
+            if unknown:
+                raise ValueError(f"Outils non disponibles dans cette version : {', '.join(sorted(unknown))}")
+            seen.add(profile.workspace_id)
+            imported.append(profile)
+        existing = {item.workspace_id for item in self._load()}
+        conflicts = existing & seen
+        if conflicts:
+            raise ValueError(f"Identifiants déjà utilisés : {', '.join(sorted(conflicts))}. Aucun profil importé.")
+        if len(existing) + len(imported) > self.MAX_PROFILES:
+            raise ValueError("L'import dépasserait la limite de 30 profils personnalisés")
+        return tuple(imported)
+
+    def import_profiles(self, source: str | Path, valid_tool_ids: set[str]) -> int:
+        imported = self.preview_import(source, valid_tool_ids)
+        self._write([*self._load(), *imported])
+        return len(imported)
+
     def _write(self, profiles: list[WorkspaceSpec]) -> None:
         directory = self.file_path.parent
         directory.mkdir(parents=True, exist_ok=True, mode=0o700)
