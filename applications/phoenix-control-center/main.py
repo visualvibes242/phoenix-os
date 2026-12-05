@@ -177,7 +177,7 @@ class PhoenixControlCenter(Gtk.Application):
         page.append(display_card)
         self._build_display_controls(display_card)
         page.append(Gtk.Label(
-            label="Display settings are read-only in this prototype. Resolution and orientation changes will stay disabled until Phoenix has a tested automatic rollback.",
+            label="Brightness can be applied only when the detected backlight is writable by this user session. The slider never goes below 5%. No administrator privilege is requested.",
             wrap=True,
             xalign=0,
         ))
@@ -292,18 +292,37 @@ class PhoenixControlCenter(Gtk.Application):
         backlights = display.get("backlights", [])
         if backlights:
             for device in backlights:
-                backlights_box.append(Gtk.Label(
-                    label=f"Backlight {device['name']} · {device['percent']}% "
-                          f"({device['current']}/{device['maximum']})",
-                    xalign=0,
-                    wrap=True,
+                device_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+                can_write = bool(device.get("writable") and device.get("tool_available"))
+                access_text = "Available in this session" if can_write else "Read-only: permission or brightnessctl unavailable"
+                device_box.append(Gtk.Label(
+                    label=f"Backlight {device['name']} · {device['percent']}% ({device['current']}/{device['maximum']}) · {access_text}",
+                    xalign=0, wrap=True,
                 ))
+                control_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+                scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 5, 100, 1)
+                scale.set_hexpand(True)
+                scale.set_draw_value(False)
+                scale.set_value(max(5, min(100, device["percent"])))
+                scale.set_sensitive(can_write)
+                apply_button = Gtk.Button(label="Apply brightness")
+                apply_button.set_sensitive(can_write)
+                apply_button.connect("clicked", self._apply_backlight_change, device["name"], scale)
+                control_row.append(scale)
+                control_row.append(apply_button)
+                device_box.append(control_row)
+                backlights_box.append(device_box)
         else:
             backlights_box.append(Gtk.Label(
-                label="No readable backlight device detected.",
-                xalign=0,
-                wrap=True,
+                label="No readable backlight device detected. Brightness controls are unavailable.",
+                xalign=0, wrap=True,
             ))
+
+    def _apply_backlight_change(self, _button, device_name, scale):
+        result = backend.set_backlight_percent(device_name, round(scale.get_value()))
+        if not result.get("ok"):
+            self._show_error("Brightness could not be changed", result.get("error", "Unknown error"))
+        self._refresh_display_status()
 
     def _selected_display(self):
         index = self.display_widgets["output_dropdown"].get_selected()
