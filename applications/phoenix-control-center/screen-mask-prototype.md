@@ -4,7 +4,7 @@ Prototype expérimental de masquage logiciel d'une bande située sur un bord du 
 
 ## État
 
-- Implémentation initiale ajoutée au dépôt ; **pas encore exécutée ni validée** sous Xfwm4.
+- Implémentation initiale et tests unitaires ajoutés au dépôt ; les tests doivent encore être exécutés par CI ou localement, et le comportement graphique **n'est pas encore validé** sous Xfwm4.
 - Non intégré au Phoenix Control Center.
 - Ne constitue pas une fonction de recadrage prête à l'emploi.
 
@@ -37,6 +37,18 @@ Bords acceptés : `left`, `right`, `top`, `bottom`. La taille est limitée à 40
 - Ne change ni résolution, ni fréquence, ni framebuffer, ni panning, ni transformation RandR.
 - Le dock et ses propriétés appartiennent au processus X11 : une fermeture normale détruit la fenêtre ; la fermeture de la connexion X libère aussi ses ressources.
 - Ne pas utiliser en production : le comportement plein écran, multi-bureau, verrouillage, veille/reprise et crash du gestionnaire de fenêtres doit être testé.
+
+## Tests automatisés sans serveur graphique
+
+Les calculs purs sont séparés dans `screen_mask_core.py`. Ils peuvent être testés sans X11 ni python-xlib :
+
+```bash
+python3 -m unittest discover -s tests -p "test_screen_mask_core.py" -v
+```
+
+La suite couvre la lecture des sorties RandR, le refus des configurations multi-écrans, la limite de 40 %, les zones de travail attendues et les 12 valeurs EWMH des struts. Une GitHub Actions exécute aussi la compilation Python et ces tests lors des changements concernés.
+
+Ces tests ne valident pas le comportement réel d'Xfwm4, l'affichage noir, le stacking ou la restauration graphique.
 
 ## Validation requise
 
