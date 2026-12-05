@@ -150,6 +150,19 @@ class GamingMode(Gtk.Application):
             label="Les GPU intégrés partagent la mémoire système. Les compteurs et la mémoire affichés dépendent du pilote ; une donnée absente ne signifie pas que le GPU est inactif.",
             xalign=0, wrap=True)
         self.widgets["gpu_note"].add_css_class("muted")
+        for key, label in (
+            ("gpu_opengl", "Renderer OpenGL actif"),
+            ("gpu_vulkan", "Périphérique Vulkan"),
+            ("gpu_rendering_status", "Diagnostic du rendu"),
+        ):
+            row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
+            row_label = Gtk.Label(label=label, xalign=0)
+            row_label.add_css_class("muted")
+            self.widgets[key] = Gtk.Label(label="Vérification à venir…", xalign=0, wrap=True)
+            self.widgets[key].add_css_class("metric-value")
+            row.append(row_label)
+            row.append(self.widgets[key])
+            gpu_card.append(row)
         gpu_card.append(self.widgets["gpu_note"])
         root.append(gpu_card)
 
@@ -311,6 +324,8 @@ class GamingMode(Gtk.Application):
         self._refresh_gpu_metrics()
         GLib.timeout_add_seconds(2, self._refresh_metrics)
         GLib.timeout_add_seconds(2, self._refresh_gpu_metrics)
+        GLib.timeout_add_seconds(8, self._refresh_graphics_api)
+        GLib.timeout_add_seconds(30, self._refresh_graphics_api)
 
     def _register_keyboard_shortcuts(self):
         """Register application-wide shortcuts through native GTK accelerators."""
@@ -443,6 +458,33 @@ class GamingMode(Gtk.Application):
                 "Mesures DRM/sysfs. GTT indique des allocations adressables par le GPU, pas la quantité exacte de RAM physique occupée. Le moteur Render/3D est le meilleur indicateur de charge de jeu lorsqu’il est exposé. Le renderer OpenGL/Vulkan réellement utilisé devra être vérifié pendant un jeu.")
         except (OSError, ValueError) as error:
             self.widgets["gpu_note"].set_text("Diagnostic GPU indisponible : " + str(error))
+        return GLib.SOURCE_CONTINUE
+
+
+    def _refresh_graphics_api(self):
+        try:
+            status = core.detect_graphics_renderers()
+            gl, vk = status["opengl"], status["vulkan"]
+            self.widgets["gpu_opengl"].set_text(
+                "{} · {} · {}".format(gl["renderer"] or gl["reason"],
+                                      gl["vendor"] or "fabricant inconnu",
+                                      gl["version"] or "version inconnue"))
+            self.widgets["gpu_vulkan"].set_text(
+                "{} · {}".format(vk["device"] or vk["reason"],
+                                 vk["driver"] or "pilote non identifié"))
+            software = [api for api, data in (("OpenGL", gl), ("Vulkan", vk))
+                        if data["software_renderer"] is True]
+            hardware = [api for api, data in (("OpenGL", gl), ("Vulkan", vk))
+                        if data["software_renderer"] is False]
+            if software:
+                message = "Attention : rendu logiciel détecté pour " + " et ".join(software) + "."
+            elif hardware:
+                message = "Renderer matériel identifié pour " + " et ".join(hardware) + "."
+            else:
+                message = "Impossible de conclure : outils absents, session graphique indisponible ou renderer non identifié."
+            self.widgets["gpu_rendering_status"].set_text(message)
+        except (OSError, ValueError, KeyError) as error:
+            self.widgets["gpu_rendering_status"].set_text("Diagnostic API indisponible : " + str(error))
         return GLib.SOURCE_CONTINUE
 
     def _refresh_performance_capabilities(self):
