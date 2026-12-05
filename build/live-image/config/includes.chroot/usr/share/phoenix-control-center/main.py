@@ -47,6 +47,8 @@ class PhoenixControlCenter(Gtk.Application):
         self._building_display_ui = False
         self.crop_widgets = {}
         self.crop_preview_data = None
+        self.dnd_switch = None
+        self._updating_dnd_switch = False
 
     def do_activate(self):
         window = Gtk.ApplicationWindow(application=self)
@@ -113,18 +115,26 @@ class PhoenixControlCenter(Gtk.Application):
 
     def _notifications_page(self):
         scroll, page = self._page()
-        page.append(self._card(
-            "notification-history", "Notification history",
-            "The Phoenix notification timeline will appear here. "
-            "The XFCE notification daemon is configured separately in this prototype.",
-            "History integration pending",
-        ))
-        page.append(self._card(
+        history_card = self._card(
+            "notification-history", "Recent notifications",
+            "Notification delivery and the recent-notification dropdown are provided by XFCE Notify Daemon. "
+            "Use the notification icon on the taskbar to review its available history.",
+            "History is managed by XFCE",
+        )
+        page.append(history_card)
+
+        dnd_card = self._card(
             "do-not-disturb", "Do not disturb",
-            "Per-application permissions, quiet hours and lock-screen privacy "
-            "will be managed here.",
-            "Notification policy integration pending",
-        ))
+            "Suppress notification popups while keeping the daemon's notification handling active.",
+            "Reading notification preference…",
+        )
+        self.dnd_switch = Gtk.Switch()
+        self.dnd_switch.set_halign(Gtk.Align.START)
+        self.dnd_switch.set_valign(Gtk.Align.CENTER)
+        self.dnd_switch.connect("notify::active", self._on_dnd_changed)
+        dnd_card.append(self.dnd_switch)
+        page.append(dnd_card)
+
         button = Gtk.Button(label="Open notification settings")
         button.set_halign(Gtk.Align.START)
         button.add_css_class("suggested-action")
@@ -713,6 +723,38 @@ class PhoenixControlCenter(Gtk.Application):
         ))
         self._refresh_audio_widgets(audio)
         self._refresh_display_status()
+        self._refresh_notification_status()
+
+    def _refresh_notification_status(self):
+        state = backend.read_do_not_disturb()
+        if not state.get("ok"):
+            self.status_labels["do-not-disturb"].set_text(
+                f"Unavailable: {state.get('error', 'unknown error')}"
+            )
+            self.dnd_switch.set_sensitive(False)
+            return
+        self._updating_dnd_switch = True
+        self.dnd_switch.set_active(state["enabled"])
+        self.dnd_switch.set_sensitive(True)
+        self._updating_dnd_switch = False
+        self.status_labels["do-not-disturb"].set_text(
+            "Do Not Disturb is on" if state["enabled"] else "Notifications are allowed"
+        )
+
+    def _on_dnd_changed(self, switch, _param):
+        if self._updating_dnd_switch:
+            return
+        enabled = switch.get_active()
+        result = backend.set_do_not_disturb(enabled)
+        if not result.get("ok"):
+            self._updating_dnd_switch = True
+            switch.set_active(not enabled)
+            self._updating_dnd_switch = False
+            self._show_error(
+                "Do Not Disturb could not be changed",
+                result.get("error", "Unknown error"),
+            )
+        self._refresh_notification_status()
 
     def _replace_dropdown_items(self, model, items, selected_name):
         self._building_audio_ui = True
