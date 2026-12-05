@@ -351,3 +351,98 @@ def set_application_mute(index, muted):
         TypeError, ValueError,
     ) as error:
         return {"ok": False, "error": str(error)}
+
+
+DISPLAY_COMMAND_TIMEOUT_SECONDS = 3
+
+
+def read_display_status():
+    """Read connected X11 displays and backlight levels without changing them."""
+    try:
+        result = subprocess.run(
+            ["xrandr", "--query"], check=False, capture_output=True,
+            text=True, timeout=DISPLAY_COMMAND_TIMEOUT_SECONDS,
+        )
+        if result.returncode != 0:
+            message = result.stderr.strip() or "xrandr returned an error"
+            return {"ok": False, "error": message, "outputs": [], "backlights": []}
+
+        outputs = []
+        current = None
+        for line in result.stdout.splitlines():
+            header = re.match(
+                r"^(\\S+)\\s+connected(?:\\s+(primary))?(?:\\s+(\\d+x\\d+\\+\\d+\\+\\d+))?",
+                line,
+            )
+            if header:
+                if current is not None:
+                    outputs.append(current)
+                geometry = header.group(3) or ""
+                mode_match = re.match(r"(\\d+x\\d+)\\+(\\d+)\\+(\\d+)", geometry)
+                current = {
+                    "name": header.group(1),
+                    "primary": bool(header.group(2)),
+                    "geometry": geometry or "No active mode",
+                    "current_mode": mode_match.group(1) if mode_match else "",
+                    "position": (
+                        f"{mode_match.group(2)}, {mode_match.group(3)}"
+                        if mode_match else ""
+                    ),
+                    "modes": [],
+                }
+                continue
+
+            if current is None:
+                continue
+            mode_line = re.match(r"^\\s+(\\d+x\\d+)\\s+(.+)$", line)
+            if not mode_line:
+                continue
+            flags = mode_line.group(2).split()
+            rates = []
+            for token in flags:
+                rate_match = re.fullmatch(r"(\\d+(?:\\.\\d+)?)([*+]*)", token)
+                if rate_match:
+                    rates.append({
+                        "hz": float(rate_match.group(1)),
+                        "current": "*" in rate_match.group(2),
+                        "preferred": "+" in rate_match.group(2),
+                    })
+            current["modes"].append({
+                "resolution": mode_line.group(1),
+                "refresh_rates": rates,
+            })
+
+        if current is not None:
+            outputs.append(current)
+
+        backlights = []
+        backlight_root = "/sys/class/backlight"
+        try:
+            import os
+            for entry in sorted(os.listdir(backlight_root)):
+                device_path = os.path.join(backlight_root, entry)
+                try:
+                    with open(os.path.join(device_path, "brightness"), encoding="ascii") as handle:
+                        current_value = int(handle.read().strip())
+                    with open(os.path.join(device_path, "max_brightness"), encoding="ascii") as handle:
+                        maximum = int(handle.read().strip())
+                    if maximum > 0:
+                        backlights.append({
+                            "name": entry,
+                            "current": current_value,
+                            "maximum": maximum,
+                            "percent": round(current_value * 100 / maximum),
+                        })
+                except (OSError, ValueError):
+                    continue
+        except OSError:
+            pass
+
+        return {
+            "ok": True,
+            "session": "X11 / RandR",
+            "outputs": outputs,
+            "backlights": backlights,
+        }
+    except (FileNotFoundError, subprocess.TimeoutExpired, OSError, ValueError) as error:
+        return {"ok": False, "error": str(error), "outputs": [], "backlights": []}
