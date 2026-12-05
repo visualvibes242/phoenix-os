@@ -674,6 +674,9 @@ class GamingMode(Gtk.Application):
                 and time.monotonic() - self.launcher_finished_at < 90
             )
             if waiting_for_steam:
+                self._set_session_state(
+                    "preparing",
+                    "Steam a été ouvert ; attente d’un processus de jeu correspondant (90 s).")
                 self.widgets["activity"].set_text(
                     "Activité : attente d’un jeu lancé par Steam (fenêtre de détection de 90 s).")
                 return GLib.SOURCE_CONTINUE
@@ -720,7 +723,14 @@ class GamingMode(Gtk.Application):
         except GLib.Error as error:
             status = "surveillance interrompue : " + str(error)
         self.process = None
-        self._set_session_state("closing", "Lanceur « " + profile_name + " » " + status + " ; vérification des processus associés.")
+        if self.session_profile == "steam" and not self.steam_game_seen:
+            self._set_session_state(
+                "preparing",
+                "Client Steam " + status + " ; attente d’un jeu correspondant.")
+        else:
+            self._set_session_state(
+                "closing",
+                "Lanceur « " + profile_name + " » " + status + " ; vérification des processus associés.")
         self.launcher_finished = True
         self.launcher_finished_at = time.monotonic()
         self.widgets["status"].set_text(
