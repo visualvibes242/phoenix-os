@@ -189,6 +189,85 @@ class GamingModeCoreTests(unittest.TestCase):
             snapshot, {11: 110}, ["game"], 1000)
         self.assertEqual([item["pid"] for item in matches], [11])
 
+    def test_notification_focus_restores_previous_false_state(self):
+        class Result:
+            def __init__(self, returncode=0, stdout="", stderr=""):
+                self.returncode, self.stdout, self.stderr = returncode, stdout, stderr
+        state = {"exists": True, "value": False}
+        calls = []
+        def runner(args, **kwargs):
+            calls.append(args)
+            if "-s" in args:
+                state["value"] = args[args.index("-s") + 1] == "true"
+                return Result()
+            if "-r" in args:
+                state["exists"] = False
+                state["value"] = None
+                return Result()
+            if state["exists"]:
+                return Result(stdout='Value is "' + str(state["value"]).lower() + '"')
+            return Result(returncode=1, stderr="property missing")
+        focus = core.XfceNotificationFocus(runner=runner, which=lambda _name: "/usr/bin/xfconf-query")
+        self.assertEqual(focus.enable(), "enabled")
+        self.assertTrue(state["value"])
+        self.assertEqual(focus.restore(), "restored")
+        self.assertFalse(state["value"])
+        self.assertEqual(len(calls), 3)
+
+    def test_notification_focus_does_not_override_existing_dnd(self):
+        class Result:
+            returncode = 0
+            stdout = 'Value is "true"'
+            stderr = ""
+        calls = []
+        focus = core.XfceNotificationFocus(
+            runner=lambda args, **kwargs: calls.append(args) or Result(),
+            which=lambda _name: "/usr/bin/xfconf-query")
+        self.assertEqual(focus.enable(), "already-enabled")
+        self.assertEqual(focus.restore(), "unchanged")
+        self.assertEqual(len(calls), 1)
+
+    def test_notification_focus_removes_property_it_created(self):
+        class Result:
+            def __init__(self, returncode=0, stdout="", stderr=""):
+                self.returncode, self.stdout, self.stderr = returncode, stdout, stderr
+        state = {"exists": False, "value": None}
+        calls = []
+        def runner(args, **kwargs):
+            calls.append(args)
+            if "-r" in args:
+                state["exists"] = False
+                return Result()
+            if "--create" in args:
+                state["exists"] = True
+                state["value"] = True
+                return Result()
+            if state["exists"]:
+                return Result(stdout='Value is "true"')
+            return Result(returncode=1)
+        focus = core.XfceNotificationFocus(runner=runner, which=lambda _name: "/usr/bin/xfconf-query")
+        self.assertEqual(focus.enable(), "enabled")
+        self.assertTrue(state["exists"])
+        self.assertEqual(focus.restore(), "restored")
+        self.assertFalse(state["exists"])
+        self.assertIn("-r", calls[-1])
+
+    def test_notification_focus_preserves_user_change_to_off(self):
+        class Result:
+            def __init__(self, returncode=0, stdout="", stderr=""):
+                self.returncode, self.stdout, self.stderr = returncode, stdout, stderr
+        state = {"value": False}
+        def runner(args, **kwargs):
+            if "-s" in args:
+                state["value"] = args[args.index("-s") + 1] == "true"
+                return Result()
+            return Result(stdout='Value is "' + str(state["value"]).lower() + '"')
+        focus = core.XfceNotificationFocus(runner=runner, which=lambda _name: "/usr/bin/xfconf-query")
+        self.assertEqual(focus.enable(), "enabled")
+        state["value"] = False
+        self.assertEqual(focus.restore(), "user-changed")
+        self.assertFalse(state["value"])
+
     def test_config_path_respects_xdg(self):
         self.assertEqual(
             core.config_path_from_env({"XDG_CONFIG_HOME": "/tmp/config"}),
