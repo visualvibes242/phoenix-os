@@ -113,7 +113,7 @@ class CustomWorkspaceStore:
             raise ValueError("Profil personnalisé introuvable")
         self._write(updated)
 
-    def export_profiles(self, destination: str | Path) -> int:
+    def export_profiles(self, destination: str | Path, tool_settings_store=None) -> int:
         profiles = self._load()
         target = Path(destination).expanduser()
         payload = {
@@ -147,10 +147,14 @@ class CustomWorkspaceStore:
             raise
         return len(profiles)
 
-    def preview_import(self, source: str | Path, valid_tool_ids: set[str]) -> tuple[WorkspaceSpec, ...]:
+    def preview_import_bundle(self, source: str | Path, valid_tool_ids: set[str], tool_settings_store=None):
         path = Path(source).expanduser()
         try:
+            if path.stat().st_size > 2 * 1024 * 1024:
+                raise ValueError("Fichier d'importation trop volumineux (maximum 2 Mio)")
             data = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:
+            raise
         except (OSError, UnicodeError, json.JSONDecodeError) as exc:
             raise ValueError("Fichier d'importation illisible ou JSON invalide") from exc
         if not isinstance(data, dict) or data.get("version") != self.VERSION:
@@ -188,11 +192,36 @@ class CustomWorkspaceStore:
             raise ValueError(f"Identifiants déjà utilisés : {', '.join(sorted(conflicts))}. Aucun profil importé.")
         if len(existing) + len(imported) > self.MAX_PROFILES:
             raise ValueError("L'import dépasserait la limite de 30 profils personnalisés")
-        return tuple(imported)
+        imported_profiles = tuple(imported)
+        raw_settings = data.get("tool_settings", {})
+        if tool_settings_store is None:
+            if raw_settings:
+                raise ValueError("Ce fichier contient des réglages d'outils ; leur importateur n'est pas disponible")
+            imported_settings = {}
+        else:
+            imported_settings = tool_settings_store.preview_import(
+                raw_settings, seen, valid_tool_ids
+            )
+        return imported_profiles, imported_settings
 
-    def import_profiles(self, source: str | Path, valid_tool_ids: set[str]) -> int:
-        imported = self.preview_import(source, valid_tool_ids)
-        self._write([*self._load(), *imported])
+    def preview_import(self, source: str | Path, valid_tool_ids: set[str]) -> tuple[WorkspaceSpec, ...]:
+        profiles, _settings = self.preview_import_bundle(source, valid_tool_ids)
+        return profiles
+
+    def import_profiles(
+        self, source: str | Path, valid_tool_ids: set[str], tool_settings_store=None
+    ) -> int:
+        imported, imported_settings = self.preview_import_bundle(
+            source, valid_tool_ids, tool_settings_store
+        )
+        existing = self._load()
+        self._write([*existing, *imported])
+        try:
+            if tool_settings_store is not None:
+                tool_settings_store.import_validated(imported_settings)
+        except Exception:
+            self._write(existing)
+            raise
         return len(imported)
 
     def _write(self, profiles: list[WorkspaceSpec]) -> None:
