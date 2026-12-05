@@ -269,6 +269,51 @@ class GamingModeCoreTests(unittest.TestCase):
         self.assertFalse(state["value"])
 
 
+    def test_game_window_pids_include_exact_game_and_its_helpers(self):
+        snapshot = {
+            10: {"pid": 10, "ppid": 1, "starttime": 100, "name": "steam"},
+            20: {"pid": 20, "ppid": 10, "starttime": 200, "name": "game.exe"},
+            21: {"pid": 21, "ppid": 20, "starttime": 210, "name": "game-renderer"},
+            22: {"pid": 22, "ppid": 10, "starttime": 220, "name": "overlay"},
+        }
+        tracked = {10: 100, 20: 200, 21: 210, 22: 220}
+        result = core.collect_game_window_pids(
+            snapshot, tracked, ["game.exe"])
+        self.assertEqual(result, {20, 21})
+
+    def test_game_window_pids_exclude_unconfigured_launcher_and_unrelated_process(self):
+        snapshot = {
+            10: {"pid": 10, "ppid": 1, "starttime": 100, "name": "steam"},
+            20: {"pid": 20, "ppid": 10, "starttime": 200, "name": "unrelated"},
+        }
+        result = core.collect_game_window_pids(
+            snapshot, {10: 100, 20: 200}, [])
+        self.assertEqual(result, set())
+
+    def test_game_window_pids_reject_reused_tracked_pid(self):
+        snapshot = {
+            20: {"pid": 20, "ppid": 1, "starttime": 999, "name": "game.exe"},
+        }
+        result = core.collect_game_window_pids(
+            snapshot, {20: 200}, ["game.exe"])
+        self.assertEqual(result, set())
+
+    def test_game_window_pids_reject_reused_delegated_pid(self):
+        snapshot = {
+            30: {"pid": 30, "ppid": 1, "starttime": 999, "name": "game.exe"},
+        }
+        result = core.collect_game_window_pids(
+            snapshot, {}, [], {30: 300})
+        self.assertEqual(result, set())
+
+    def test_game_window_pids_accept_verified_delegated_game_process(self):
+        snapshot = {
+            30: {"pid": 30, "ppid": 1, "starttime": 300, "name": "game.exe"},
+        }
+        result = core.collect_game_window_pids(
+            snapshot, {}, [], {30: 300})
+        self.assertEqual(result, {30})
+
     def test_fullscreen_window_matches_only_tracked_game_pid(self):
         info = {"pid": 42, "fullscreen": True}
         self.assertTrue(core.is_game_fullscreen_window(info, {42, 43}))
