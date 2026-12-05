@@ -43,6 +43,14 @@ class CustomWorkspaceStore:
             if not isinstance(item, dict):
                 raise ValueError("Profil invalide ; fichier conservé sans modification")
             try:
+                if (
+                    not isinstance(item.get("workspace_id"), str)
+                    or not isinstance(item.get("name"), str)
+                    or not isinstance(item.get("description"), str)
+                    or not isinstance(item.get("tool_ids"), list)
+                    or not all(isinstance(tool_id, str) for tool_id in item["tool_ids"])
+                ):
+                    raise ValueError("Invalid profile field types")
                 profile = WorkspaceSpec(
                     item["workspace_id"], item["name"], item["description"],
                     tuple(item["tool_ids"]),
