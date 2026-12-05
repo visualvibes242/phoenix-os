@@ -14,6 +14,7 @@ from core import (
     ToolSpec,
     WorkspaceCatalog,
     WorkspaceSpec,
+    analyze_project_directory,
     build_launch_command,
     launch_tool,
     validate_project_directory,
@@ -144,6 +145,51 @@ class WorkspaceCatalogTests(unittest.TestCase):
     def test_workspace_requires_unique_tools(self):
         with self.assertRaises(ValueError):
             WorkspaceSpec("python", "Python", "Python work", ("python", "python"))
+
+
+class ProjectAnalysisTests(unittest.TestCase):
+    def test_detects_python_web_and_git_markers_without_reading_contents(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "pyproject.toml").write_text("secret = 'do not inspect'", encoding="utf-8")
+            (root / "package.json").write_text("{ invalid json", encoding="utf-8")
+            (root / ".git").mkdir()
+            result = analyze_project_directory(root)
+        self.assertEqual(result.project_types, ("Python", "Web / Node.js", "Git"))
+        self.assertIn("python", result.suggested_tool_ids)
+        self.assertIn("node", result.suggested_tool_ids)
+        self.assertIn("git", result.suggested_tool_ids)
+        self.assertTrue(any("n'ont pas été lus" in note for note in result.notes))
+
+    def test_detects_gns3_and_blender_by_extension(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "campus-lab.gns3").touch()
+            (root / "scene.blend").touch()
+            result = analyze_project_directory(root)
+        self.assertEqual(result.project_types, ("GNS3", "Blender"))
+        self.assertIn("gns3", result.suggested_tool_ids)
+        self.assertIn("blender", result.suggested_tool_ids)
+
+    def test_inspection_is_shallow_and_ignores_nested_markers(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            nested = root / "subproject"
+            nested.mkdir()
+            (nested / "package.json").touch()
+            result = analyze_project_directory(root)
+        self.assertEqual(result.project_types, ())
+        self.assertEqual(result.suggested_tool_ids, ())
+
+    def test_unknown_project_is_kept_as_generic(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result = analyze_project_directory(directory)
+        self.assertEqual(result.project_types, ())
+        self.assertTrue(any("générique" in note for note in result.notes))
+
+    def test_invalid_project_path_is_rejected(self):
+        with self.assertRaises(ValueError):
+            analyze_project_directory("/path/that/does/not/exist/phoenix")
 
 
 if __name__ == "__main__":
