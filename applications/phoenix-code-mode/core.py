@@ -168,8 +168,8 @@ PROJECT_MARKERS: dict[str, tuple[str, ...]] = {
                       "vite.config.js", "vite.config.ts", "next.config.js", "next.config.ts"),
     "Git": (".git",),
     "Conteneurisation": ("Dockerfile", "compose.yaml", "compose.yml", "docker-compose.yml"),
-    "GNS3": (".gns3",),
-    "Blender": (".blend",),
+    "GNS3": (),
+    "Blender": (),
 }
 
 PROJECT_TOOL_SUGGESTIONS: dict[str, tuple[str, ...]] = {
@@ -195,6 +195,10 @@ def analyze_project_directory(path: str | Path) -> ProjectAnalysis:
     suggestions: list[str] = []
     for project_type, candidates in PROJECT_MARKERS.items():
         matched = [name for name in candidates if name in names]
+        if project_type == "GNS3":
+            matched.extend(sorted(name for name in names if name.lower().endswith(".gns3")))
+        elif project_type == "Blender":
+            matched.extend(sorted(name for name in names if name.lower().endswith(".blend")))
         if matched:
             detected.append(project_type)
             markers.extend(matched)
