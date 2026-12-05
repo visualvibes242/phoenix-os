@@ -13,7 +13,6 @@ import signal
 import subprocess
 import sys
 import time
-from typing import Sequence
 
 try:
     from Xlib import X, Xatom, display
@@ -47,6 +46,13 @@ def read_active_outputs() -> list[tuple[int, int, int, int]]:
 
 def get_cardinals(window, atom, description: str) -> list[int]:
     prop = window.get_full_property(atom, Xatom.CARDINAL)
+    if prop is None or prop.format != 32:
+        raise RuntimeError(f"Propriété EWMH absente ou invalide : {description}")
+    return [int(value) for value in prop.value]
+
+
+def get_atoms(window, atom, description: str) -> list[int]:
+    prop = window.get_full_property(atom, Xatom.ATOM)
     if prop is None or prop.format != 32:
         raise RuntimeError(f"Propriété EWMH absente ou invalide : {description}")
     return [int(value) for value in prop.value]
@@ -147,7 +153,7 @@ def main() -> int:
             "_NET_WORKAREA",
         )
         atoms = {name: dpy.intern_atom(name) for name in atom_names}
-        supported = get_cardinals(root, atoms["_NET_SUPPORTED"], "_NET_SUPPORTED")
+        supported = get_atoms(root, atoms["_NET_SUPPORTED"], "_NET_SUPPORTED")
         required = (
             "_NET_WM_WINDOW_TYPE",
             "_NET_WM_WINDOW_TYPE_DOCK",
