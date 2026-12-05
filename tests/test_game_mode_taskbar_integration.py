@@ -70,6 +70,8 @@ class GamingModeTaskbarIntegrationTests(unittest.TestCase):
         self.assertIn('self._set_session_state("running", "Processus de jeu correspondant détecté après le lancement Steam : "', source)
         self.assertIn('self._set_session_state("preparing", "Lanceur actif ; aucun processus de jeu confirmé.")', source)
         self.assertIn('self._set_session_state("closing"', source)
+        self.assertIn('if self.session_profile == "steam" and not self.steam_game_seen:', source)
+        self.assertIn('Steam a été ouvert ; attente d’un processus de jeu correspondant (90 s).', source)
         self.assertIn('self._set_session_state("finished"', source)
 
     def test_live_gaming_mode_source_matches_application_source(self):
