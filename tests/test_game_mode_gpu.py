@@ -88,7 +88,7 @@ class GamingModeGpuTests(unittest.TestCase):
         def fake_probe(command, args):
             if command == "glxinfo":
                 return {"available": True, "reason": "ok", "output":
-                        "OpenGL vendor string: Intel\nOpenGL renderer string: Mesa Intel UHD Graphics\\nOpenGL version string: 4.6"}
+                        "OpenGL vendor string: Intel\nOpenGL renderer string: Mesa Intel UHD Graphics\nOpenGL version string: 4.6"}
             return {"available": True, "reason": "ok", "output":
                     "deviceName = Intel UHD Graphics\ndriverName = Intel"}
         core._run_graphics_probe = fake_probe
