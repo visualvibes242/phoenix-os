@@ -9,6 +9,8 @@ The display subsystem's staged design and safety boundaries are documented in [P
 - Two distinct views: **Notifications** and **Quick Controls**.
 - Phoenix dark palette and a scrollable application-window layout.
 - Notification settings button opens the existing XFCE notification settings tool.
+- **Do Not Disturb:** reads and changes XFCE Notify Daemon's `/do-not-disturb` Xfconf property as the logged-in user; the UI reflects the actual stored state and reports missing services or authorization errors.
+- Notification history remains owned by the XFCE notification panel plugin; the Control Center explains where to review it rather than displaying fabricated or duplicated history.
 - **NetworkManager:** reads global connection state and Wi-Fi radio/hardware state over the system D-Bus.
 - **Wi-Fi:** an explicit confirmation precedes a request to toggle NetworkManager's Wi-Fi radio.
 - **BlueZ:** enumerates Bluetooth adapters and reads their power state over the system D-Bus.
@@ -44,13 +46,14 @@ The display subsystem's staged design and safety boundaries are documented in [P
 - Audio profiles, per-channel balance, equalizer, effects, audio routing and advanced PipeWire graph editing.
 - Brightness support is conditional: it requires a detected sysfs backlight, brightnessctl, and write permission for the logged-in user. Unsupported or read-only devices remain read-only; Phoenix does not use sudo or a privileged helper. Hardware behavior still needs runtime validation.
 - Screen Cropper remains preview-only in the Control Center. The separate Screen Mask script is experimental, is not exposed in the UI, and must pass Xfwm4/X11 compatibility, restoration, fullscreen and session-failure tests before any integration.
-- Game Mode and power-profile integration.
+- A Phoenix-owned notification timeline, grouping, clear actions, per-app policies and quiet hours; current history remains in XFCE's panel plugin.
+- Game Mode launch integration and power-profile integration.
 - Side-panel behavior, global shortcut and XFCE panel integration.
 - A Phoenix privileged D-Bus service; no such service should be added until a concrete privileged use case and threat model are reviewed.
 
 ## Runtime dependencies
 
-The Live image includes `python3-gi`, `gir1.2-gtk-4.0`, `python3-xlib`, `bluez`, `pulseaudio-utils`, NetworkManager and PipeWire with its PulseAudio compatibility service.
+The Live image includes `python3-gi`, `gir1.2-gtk-4.0`, `python3-xlib`, `bluez`, `pulseaudio-utils`, `xfconf` (including `xfconf-query`), NetworkManager and PipeWire with its PulseAudio compatibility service.
 
 ## Run in a GTK4-capable Debian environment
 
