@@ -51,7 +51,7 @@ Profils envisagés pour Roblox, Roblox Studio, Steam et les jeux personnalisés.
 
 ### Code Mode
 
-Point d'entrée pour les outils de développement et les espaces de travail : éditeur, terminal, langages, Git, SSH et outils réseau. Il ne doit pas dupliquer Phoenix App Center ni créer un faux terminal.
+Point d'entrée modulaire pour les outils de programmation et de réseaux/télécommunications. Il orchestre des applications existantes, prépare des espaces de travail configurables et délègue l'installation à Phoenix App Center. Aucun service ou indexeur Code Mode ne doit démarrer avec la session ; les outils ne sont lancés qu'à la demande. Le détail de l'architecture et les critères du premier prototype sont définis dans l'architecture de Code Mode (code-mode-architecture.md).
 
 ## 6. Services et gestion du système
 
