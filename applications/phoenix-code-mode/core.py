@@ -38,6 +38,77 @@ class ToolAvailability:
     resolved_executable: str | None
 
 
+@dataclass(frozen=True)
+class WorkspaceSpec:
+    workspace_id: str
+    name: str
+    description: str
+    tool_ids: tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        if not self.workspace_id or any(
+            ch not in "abcdefghijklmnopqrstuvwxyz0123456789-" for ch in self.workspace_id
+        ):
+            raise ValueError("Invalid workspace identifier")
+        if not self.name.strip() or not self.description.strip():
+            raise ValueError("Workspace name and description are required")
+        if not self.tool_ids or len(self.tool_ids) != len(set(self.tool_ids)):
+            raise ValueError("A workspace needs unique tool identifiers")
+
+
+DEFAULT_WORKSPACES: tuple[WorkspaceSpec, ...] = (
+    WorkspaceSpec("general-dev", "Développement général",
+                  "Un environnement polyvalent pour ouvrir et gérer des projets.",
+                  ("vscode", "terminal", "git")),
+    WorkspaceSpec("python", "Python",
+                  "Écrire, exécuter et versionner des projets Python.",
+                  ("vscode", "terminal", "python", "git")),
+    WorkspaceSpec("web-node", "Web / Node.js",
+                  "Développer des applications Web avec l'écosystème Node.js.",
+                  ("vscode", "terminal", "node", "git")),
+    WorkspaceSpec("networking", "Réseaux et télécommunications",
+                  "Analyser le trafic et administrer des équipements et systèmes.",
+                  ("terminal", "ssh", "wireshark", "nmap", "packet-tracer")),
+    WorkspaceSpec("gns3-lab", "Laboratoire GNS3",
+                  "Préparer un laboratoire réseau virtuel avec les outils associés.",
+                  ("terminal", "gns3", "wireshark", "ssh")),
+    WorkspaceSpec("3d-creation", "Création 3D",
+                  "Créer et travailler sur des scènes et projets 3D.",
+                  ("blender",)),
+)
+
+
+class WorkspaceCatalog:
+    """Declarative workspace profiles; selecting one never launches tools."""
+
+    def __init__(
+        self,
+        tools: ToolCatalog | None = None,
+        workspaces: Sequence[WorkspaceSpec] = DEFAULT_WORKSPACES,
+    ) -> None:
+        self._tools = tools or ToolCatalog()
+        self._workspaces: dict[str, WorkspaceSpec] = {}
+        for workspace in workspaces:
+            if workspace.workspace_id in self._workspaces:
+                raise ValueError(f"Duplicate workspace identifier: {workspace.workspace_id}")
+            for tool_id in workspace.tool_ids:
+                self._tools.get(tool_id)
+            self._workspaces[workspace.workspace_id] = workspace
+
+    def list_workspaces(self) -> tuple[WorkspaceSpec, ...]:
+        return tuple(self._workspaces.values())
+
+    def get(self, workspace_id: str) -> WorkspaceSpec:
+        try:
+            return self._workspaces[workspace_id]
+        except KeyError as exc:
+            raise ValueError(f"Unknown workspace: {workspace_id}") from exc
+
+    def inspect(self, workspace_id: str) -> tuple[ToolAvailability, ...]:
+        workspace = self.get(workspace_id)
+        return tuple(self._tools.detect(tool_id) for tool_id in workspace.tool_ids)
+
+
 DEFAULT_TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec("vscode", "Visual Studio Code", "editor", "code", "Open a project in VS Code.", True),
     ToolSpec("terminal", "Terminal", "terminal", "xfce4-terminal", "Open a real terminal in the selected project.", False, True),
