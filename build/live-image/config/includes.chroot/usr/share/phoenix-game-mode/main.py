@@ -78,6 +78,22 @@ class GamingMode(Gtk.Application):
         self.widgets["metrics_note"].add_css_class("muted")
         root.append(self.widgets["metrics_note"])
 
+        performance_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        performance_card.add_css_class("card")
+        performance_card.append(Gtk.Label(label="Profil de performances", xalign=0))
+        performance_names = ["Équilibré", "Performance", "Économie"]
+        self.widgets["performance_dropdown"] = Gtk.DropDown(
+            model=Gtk.StringList.new(performance_names))
+        self.widgets["performance_dropdown"].connect(
+            "notify::selected", self._on_performance_profile_changed)
+        performance_card.append(self.widgets["performance_dropdown"])
+        self.widgets["performance_policy"] = Gtk.Label(
+            label="Équilibré — profil indicatif, aucun réglage système modifié.",
+            xalign=0, wrap=True)
+        self.widgets["performance_policy"].add_css_class("muted")
+        performance_card.append(self.widgets["performance_policy"])
+        root.append(performance_card)
+
         card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         card.add_css_class("card")
         card.append(Gtk.Label(label="Profil de jeu", xalign=0))
@@ -169,6 +185,7 @@ class GamingMode(Gtk.Application):
     def _refresh_metrics(self):
         try:
             metrics = core.read_system_metrics(self.previous_cpu)
+            self.last_metrics = metrics
             self.previous_cpu = metrics["cpu_counters"]
             cpu = metrics["cpu_percent"]
             self.widgets["cpu_metric"].set_text(
@@ -181,9 +198,33 @@ class GamingMode(Gtk.Application):
                 "Température\n" + ("{} °C".format(temperature) if temperature is not None else "Non disponible"))
             self.widgets["metrics_note"].set_text(
                 "Mesures locales actualisées toutes les 2 secondes. Température : capteur système disponible uniquement.")
+            self._refresh_performance_policy(metrics)
         except (OSError, ValueError) as error:
             self.widgets["metrics_note"].set_text("Mesures indisponibles : " + str(error))
         return GLib.SOURCE_CONTINUE
+    def _selected_performance_profile(self):
+        selected = self.widgets["performance_dropdown"].get_selected()
+        return ("balanced", "performance", "economy")[selected]
+
+    def _on_performance_profile_changed(self, _dropdown, _param):
+        if "performance_policy" not in self.widgets:
+            return
+        self._refresh_performance_policy()
+
+    def _refresh_performance_policy(self, metrics=None):
+        if metrics is None:
+            metrics = getattr(self, "last_metrics", {})
+        result = core.evaluate_performance_policy(
+            self._selected_performance_profile(), metrics)
+        profile_name = core.PERFORMANCE_PROFILES[result["requested_profile"]]["name"]
+        message = profile_name + " — indicatif uniquement ; aucun réglage système modifié."
+        if result["suggested_profile"] != result["requested_profile"]:
+            suggested = core.PERFORMANCE_PROFILES[result["suggested_profile"]]["name"]
+            message += " Conseil sécurité : passer sur " + suggested + "."
+        if result["warnings"]:
+            message += " " + " ".join(result["warnings"])
+        self.widgets["performance_policy"].set_text(message)
+
     def _profile(self):
         index = self.widgets["profile_dropdown"].get_selected()
         return self.config["profiles"][index]
