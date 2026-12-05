@@ -179,6 +179,7 @@ class GamingMode(Gtk.Application):
         window.set_child(root)
         window.present()
         self._load_selected_profile()
+        self._refresh_performance_capabilities()
         self._refresh_metrics()
         GLib.timeout_add_seconds(2, self._refresh_metrics)
 
@@ -202,7 +203,27 @@ class GamingMode(Gtk.Application):
         except (OSError, ValueError) as error:
             self.widgets["metrics_note"].set_text("Mesures indisponibles : " + str(error))
         return GLib.SOURCE_CONTINUE
-    def _refresh_performance_capabilities(self):\n        capabilities = core.detect_performance_capabilities()\n        self.performance_capabilities = capabilities\n        plan = core.build_performance_plan(self._selected_performance_profile(), capabilities)\n        backend = capabilities["selected_backend"] or "aucun"\n        cpu_count = len(capabilities["cpufreq"])\n        power_state = capabilities["power_profiles"].get("current") or "état inconnu"\n        game_mode = "disponible" if capabilities["gamemode"]["available"] else "absent"\n        message = "Détection : " + backend + " ; interfaces cpufreq : " + str(cpu_count)\n        if capabilities["power_profiles"]["available"]:\n            message += " ; profil énergétique : " + power_state\n        message += " ; Feral GameMode : " + game_mode + ". " + (\n            "Plan indicatif : " + str(len(plan["actions"])) + " action(s) possible(s)."\n            if plan["actions"] else "Aucune action sûre identifiée pour ce profil.")\n        message += " Aucun changement appliqué."\n        self.widgets["performance_capabilities"].set_text(message)\n\n    def _selected_performance_profile(self):
+    def _refresh_performance_capabilities(self):
+        capabilities = core.detect_performance_capabilities()
+        self.performance_capabilities = capabilities
+        plan = core.build_performance_plan(
+            self._selected_performance_profile(), capabilities)
+        backend = capabilities["selected_backend"] or "aucun"
+        cpu_count = len(capabilities["cpufreq"])
+        power_state = capabilities["power_profiles"].get("current") or "état inconnu"
+        game_mode = "disponible" if capabilities["gamemode"]["available"] else "absent"
+        message = "Détection : " + backend + " ; interfaces cpufreq : " + str(cpu_count)
+        if capabilities["power_profiles"]["available"]:
+            message += " ; profil énergétique : " + power_state
+        message += " ; Feral GameMode : " + game_mode + ". "
+        if plan["actions"]:
+            message += "Plan indicatif : " + str(len(plan["actions"])) + " action(s) possible(s)."
+        else:
+            message += "Aucune action sûre identifiée pour ce profil."
+        message += " Aucun changement appliqué."
+        self.widgets["performance_capabilities"].set_text(message)
+
+    def _selected_performance_profile(self):
         selected = self.widgets["performance_dropdown"].get_selected()
         return ("balanced", "performance", "economy")[selected]
 
@@ -210,6 +231,8 @@ class GamingMode(Gtk.Application):
         if "performance_policy" not in self.widgets:
             return
         self._refresh_performance_policy()
+        if "performance_capabilities" in self.widgets:
+            self._refresh_performance_capabilities()
 
     def _refresh_performance_policy(self, metrics=None):
         if metrics is None:
