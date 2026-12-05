@@ -1,6 +1,8 @@
 import sys
 import tempfile
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "applications" / "phoenix-game-mode"))
@@ -97,6 +99,18 @@ class GamingModeGpuTests(unittest.TestCase):
         self.assertFalse(result["opengl"]["software_renderer"])
         self.assertFalse(result["vulkan"]["software_renderer"])
         self.assertIn("Intel UHD", result["opengl"]["renderer"])
+
+
+    def test_graphics_probe_preserves_stdout_and_stderr_line_boundaries(self):
+        completed = SimpleNamespace(returncode=0, stdout="OpenGL vendor string: Intel",
+                                     stderr="OpenGL renderer string: Intel UHD")
+        with patch.object(core.shutil, "which", return_value="/usr/bin/glxinfo"), \\
+             patch.object(core.subprocess, "run", return_value=completed) as run:
+            result = core._run_graphics_probe("glxinfo", ["-B"])
+        self.assertEqual(result["output"],
+                         "OpenGL vendor string: Intel\\nOpenGL renderer string: Intel UHD")
+        self.assertTrue(result["available"])
+        self.assertEqual(run.call_args.args[0], ["/usr/bin/glxinfo", "-B"])
 
     def test_format_mib(self):
         self.assertEqual(core.format_mib(1048576), 1)
