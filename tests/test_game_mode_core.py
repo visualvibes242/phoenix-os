@@ -83,14 +83,14 @@ class GamingModeCoreTests(unittest.TestCase):
 
     def test_memory_status_uses_memavailable(self):
         result = core.parse_memory_status(
-            "MemTotal:       8192000 kB\\nMemAvailable:   4096000 kB\\n")
+            "MemTotal:       8192000 kB\nMemAvailable:   4096000 kB\n")
         self.assertEqual(result["used_mib"], 4000)
         self.assertEqual(result["total_mib"], 8000)
         self.assertEqual(result["percent"], 50.0)
 
     def test_memory_status_rejects_missing_values(self):
         with self.assertRaises(ValueError):
-            core.parse_memory_status("MemTotal: 1000 kB\\n")
+            core.parse_memory_status("MemTotal: 1000 kB\n")
 
     def test_temperature_reads_millidegrees(self):
         with tempfile.TemporaryDirectory() as directory:
