@@ -18,13 +18,13 @@ The GTK4 Control Center refreshes this inventory on demand. The Live image inclu
 - No sudo, shell command string, privileged helper or direct sysfs write is permitted.
 - A missing X server, missing xrandr, inaccessible backlight device or unsupported hardware must produce a clear unavailable state rather than a crash.
 - The first prototype does not write brightness values.
-- A mode/layout change must not be implemented until a timed confirmation and automatic rollback have been designed, tested, and proven to restore the previous layout after timeout, application exit and failed confirmation.
+- Mode/layout changes are currently an early prototype only. They must not be relied on until the timed rollback and helper-failure test matrix passes on supported hardware.
 - Do not apply a mode that is not present in the fresh RandR inventory.
 - Do not assume that a virtual machine validates physical panel, GPU, backlight, hot-plug or firmware behavior.
 
 ## Planned phases
 
-1. **Inventory (current):** read connected outputs, modes, refresh rates and backlight values.
+1. **Inventory:** read connected outputs, modes, refresh rates and backlight values.
 2. **Safe controls:** add mode, orientation and primary-output changes only behind a tested transaction with automatic rollback.
 3. **Brightness:** evaluate brightnessctl and desktop-session authorization; never add an unrestricted root helper.
 4. **Screen Cropper:** investigate whether a useful, reversible cropped workspace can be provided on the selected X11 stack. RandR framebuffer/transform/panning behavior varies by driver and must be validated on real hardware. Cropping the desktop does not repair a physically damaged panel and must not be presented as a guaranteed fix.
