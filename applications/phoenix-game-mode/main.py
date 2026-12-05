@@ -221,6 +221,8 @@ class GamingMode(Gtk.Application):
             message += "Aucune action sûre identifiée pour ce profil."
         message += " Aucun changement appliqué."
         self.widgets["performance_capabilities"].set_text(message)
+
+    def _selected_performance_profile(self):
         selected = self.widgets["performance_dropdown"].get_selected()
         return ("balanced", "performance", "economy")[selected]
 
