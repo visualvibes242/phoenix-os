@@ -341,7 +341,7 @@ def _run_graphics_probe(command, args):
             timeout=2, check=False, env=os.environ.copy())
     except (OSError, subprocess.TimeoutExpired):
         return {"available": True, "reason": "sonde indisponible ou délai dépassé", "output": ""}
-    output = (result.stdout or "") + "\\n" + (result.stderr or "")
+    output = (result.stdout or "") + "\n" + (result.stderr or "")
     return {"available": result.returncode == 0, "reason": (
         "ok" if result.returncode == 0 else "sonde en échec"), "output": output}
 
