@@ -10,7 +10,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gio, Gtk
 
-from core import ToolCatalog, launch_tool, validate_project_directory
+from core import ToolCatalog, WorkspaceCatalog, launch_tool, validate_project_directory
 
 CSS = """
 window { background: #15191F; color: #E8EDF3; }
@@ -44,6 +44,9 @@ class PhoenixCodeMode(Gtk.Application):
             flags=Gio.ApplicationFlags.DEFAULT_FLAGS,
         )
         self.catalog = ToolCatalog()
+        self.workspace_catalog = WorkspaceCatalog(self.catalog)
+        self.active_workspace_id = None
+        self.workspace_container = None
         self.project_path: Path | None = None
         self.window = None
         self.content_stack = None
@@ -218,16 +221,87 @@ class PhoenixCodeMode(Gtk.Application):
 
         workspace = self._card(
             "Espaces de travail",
-            "Développement général · Python · Node.js / Web · Réseaux et télécommunications · "
-            "GNS3 · Création 3D",
+            "Choisissez un profil pour voir les outils utiles à votre activité. "
+            "La sélection ne lance et n'installe aucun programme.",
         )
-        workspace.append(Gtk.Label(
-            label="Les modèles d'espaces de travail seront activés dans une prochaine étape. "
-                  "Pour l'instant, sélectionnez un projet et lancez chaque outil explicitement.",
-            xalign=0, wrap=True,
-        ))
+        self.workspace_container = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        workspace.append(self.workspace_container)
+        self._render_workspace_profiles()
         page.append(workspace)
         return scroll
+
+    def _render_workspace_profiles(self):
+        for workspace in self.workspace_catalog.list_workspaces():
+            card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            card.add_css_class("card")
+            title = Gtk.Label(label=workspace.name, xalign=0)
+            title.add_css_class("card-title")
+            description = Gtk.Label(label=workspace.description, xalign=0, wrap=True)
+            description.add_css_class("muted")
+            select = Gtk.Button(label="Afficher ce profil")
+            select.set_halign(Gtk.Align.START)
+            select.connect("clicked", self._select_workspace, workspace.workspace_id)
+            card.append(title)
+            card.append(description)
+            card.append(select)
+            self.workspace_container.append(card)
+
+    def _select_workspace(self, _button, workspace_id):
+        try:
+            workspace = self.workspace_catalog.get(workspace_id)
+            availability = self.workspace_catalog.inspect(workspace_id)
+        except ValueError as error:
+            self._set_status(f"Profil indisponible : {error}")
+            return
+
+        self.active_workspace_id = workspace_id
+        while self.workspace_container.get_first_child() is not None:
+            self.workspace_container.remove(self.workspace_container.get_first_child())
+
+        heading = Gtk.Label(label=f"Profil actif · {workspace.name}", xalign=0)
+        heading.add_css_class("accent")
+        self.workspace_container.append(heading)
+        description = Gtk.Label(label=workspace.description, xalign=0, wrap=True)
+        description.add_css_class("muted")
+        self.workspace_container.append(description)
+
+        for item in availability:
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            name = Gtk.Label(label=item.spec.name, xalign=0)
+            name.set_hexpand(True)
+            status = Gtk.Label(
+                label="Disponible" if item.available else "Absent",
+                xalign=1,
+            )
+            status.add_css_class("status-ok" if item.available else "status-missing")
+            row.append(name)
+            row.append(status)
+            if item.available and item.spec.tool_id in GUI_LAUNCHABLE:
+                launch = Gtk.Button(label="Ouvrir")
+                launch.connect("clicked", self._launch_by_id, item.spec.tool_id)
+                row.append(launch)
+            elif item.available:
+                hint = Gtk.Label(label="CLI · ouverture dédiée à venir")
+                hint.add_css_class("muted")
+                row.append(hint)
+            self.workspace_container.append(row)
+
+        back = Gtk.Button(label="Voir les autres profils")
+        back.set_halign(Gtk.Align.START)
+        back.connect("clicked", self._show_workspace_profiles)
+        self.workspace_container.append(back)
+        available_count = sum(1 for item in availability if item.available)
+        self._set_status(
+            f"Profil « {workspace.name} » sélectionné · "
+            f"{available_count}/{len(availability)} outils détectés · aucun outil lancé"
+        )
+
+    def _show_workspace_profiles(self, _button):
+        self.active_workspace_id = None
+        while self.workspace_container.get_first_child() is not None:
+            self.workspace_container.remove(self.workspace_container.get_first_child())
+        self._render_workspace_profiles()
+        self._set_status("Choisissez un profil · aucun outil lancé")
 
     def _build_projects_page(self):
         scroll, page = self._page()
