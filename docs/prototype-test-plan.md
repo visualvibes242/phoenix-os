@@ -18,20 +18,20 @@
 - [ ] Le système atteint l'écran de connexion.
 - [ ] La session XFCE démarre automatiquement dans le compte Live.
 - [ ] Le fond d'écran Phoenix s'affiche réellement sur le moniteur XFCE actif (ne pas accepter le fond Debian par défaut).
-- [ ] Le thème sombre et les icônes Adwaita sont chargés.
+- [ ] Le thème GTK Phoenix, les décorations Xfwm4 Phoenix et les icônes Phoenix (fallback Adwaita) sont chargés.
 - [ ] Le dock Docklike apparaît en bas, flottant, centré et ajusté à son contenu (aucun espace vide artificiel).\n- [ ] Les applications épinglées (fichiers, terminal, Control Center, Gaming Mode) restent visibles sans fenêtre ouverte.\n- [ ] Les fenêtres ouvertes sont regroupées sous leurs icônes dans le dock.\n- [ ] La capsule système est séparée en haut à droite ; elle contient la zone de notification, le volume, l'alimentation/batterie si disponible, l'historique et l'horloge.
-- [ ] Le bouton du menu affiche le nom et l'icône Phoenix.
+- [ ] Le bouton du menu affiche l'icône Phoenix ; son nom est disponible via l'infobulle.
 - [ ] Le menu Whisker s'ouvre sans erreur.
 - [ ] La recherche trouve une application par son nom et sa description.
 - [ ] Les catégories d'applications sont visibles et navigables.
-- [ ] Les trois favoris initiaux (fichiers, terminal, paramètres) sont présents et s'ouvrent.
+- [ ] Les favoris initiaux (fichiers, terminal, paramètres, Control Center et Gaming Mode) sont présents et s'ouvrent.
 - [ ] Un favori peut être ajouté, déplacé et retiré.
 - [ ] Les commandes de paramètres, verrouillage et déconnexion fonctionnent.
-- [ ] Les fenêtres ouvertes apparaissent dans la liste des tâches sous forme d'icônes.
+- [ ] Les fenêtres ouvertes sont regroupées par application dans Docklike.
 - [ ] La zone de notification et l'horloge sont visibles en haut à droite, jamais dans le dock.
-- [ ] La barre ne masque pas les fenêtres et reste utilisable à différentes résolutions.
+- [ ] Le dock ne masque pas les fenêtres et reste utilisable à différentes résolutions.
 
-## C. Notifications XFCE
+- [ ] La configuration du fond d'écran s'applique au nom de moniteur réellement exposé par XFCE, pas uniquement à un nom supposé.\n- [ ] Le fond SVG respecte la palette Phoenix et n'utilise ni dégradé décoratif ni halo.\n\n## C. Notifications XFCE
 
 - [ ] Vérifier que XFCE Notify Daemon démarre comme serveur D-Bus.
 - [ ] Envoyer une notification de test avec `notify-send`.
