@@ -1,57 +1,63 @@
-# Phoenix OS Live — profil initial
+# Phoenix OS Live — prototype Debian 13
 
-Ce répertoire est le contexte de travail Debian Live Build pour le premier prototype.
+Ce répertoire contient la configuration Debian Live Build du prototype Phoenix OS.
 
-La configuration est volontairement minimale : Debian 13 Trixie amd64, session XFCE, gestion réseau, audio et pile graphique Intel/Mesa générique.
+## Cible actuelle
 
-## Configuration
+- Debian 13 Trixie, amd64.
+- Session XFCE/X11.
+- Image Live hybride BIOS/UEFI.
+- Installateur désactivé : aucune installation sur disque n'est proposée par cette image.
+- Réseau via NetworkManager ; audio via PipeWire/WirePlumber ; pile graphique Mesa/Intel générique.
 
-À la racine de ce répertoire, exécuter :
+## Construction
+
+Depuis la racine du dépôt, lancer :
 
 ```bash
-lb config --distribution trixie --architectures amd64 --binary-images iso-hybrid --archive-areas "main contrib non-free-firmware" --debian-installer false
+./scripts/build-live-iso.sh
 ```
 
-Les listes de paquets sont sous `config/package-lists/`.
+Le script configure Live Build dans ce répertoire puis lance la construction. Pour une configuration manuelle :
 
-## Pourquoi pas d'installateur ?
+```bash
+lb config --distribution trixie --architectures amd64 --binary-images iso-hybrid --archive-areas "main contrib non-free-firmware" --debian-installer none
+lb build
+```
 
-Le premier objectif est de valider le démarrage et le matériel en mode Live. L'installateur est volontairement désactivé pour éviter toute confusion avec une installation réelle ou une modification des partitions.
+Les listes de paquets se trouvent dans `config/package-lists/`. Les fichiers copiés dans l'image sont sous `config/includes.chroot/`.
 
-## Session Live et identité visuelle initiale
+## Bureau et identité visuelle
 
-Le dossier `config/includes.chroot/` ajoute quelques fichiers à l'image :
+La direction visuelle est définie dans `docs/design-system.md`. Le profil XFCE initial comprend :
 
-- LightDM ouvre automatiquement la session Live `user` dans XFCE. Cette ouverture automatique est uniquement destinée au prototype Live.
-- Un fond d'écran SVG Phoenix est installé dans `/usr/share/backgrounds/phoenix-os/`.
-- Les profils utilisateurs créés depuis `/etc/skel` reçoivent les premiers réglages XFCE : fond d'écran, thème sombre Adwaita et icônes Adwaita.
-- `xfce4-panel.xml` définit une barre inférieure compacte : menu Whisker Phoenix, fenêtres ouvertes en icônes, zone de notification, horloge et plugin d'historique des notifications.
-- `panel/whiskermenu-1.rc` configure les favoris, la recherche, les catégories et les commandes de session.
-- `xfce4-notifyd.xml` fournit des préférences de départ pour les notifications.
-- `xfce4-keyboard-shortcuts.xml` associe `Super+G` (touche Windows + G) à l'application Phoenix Gaming Mode installée dans `/usr/share/phoenix-game-mode/`. La configuration est copiée depuis `/etc/skel` pour la session Live ; le déclenchement réel doit encore être vérifié dans XFCE.
+- Fond d'écran Phoenix dans `/usr/share/backgrounds/phoenix-os/phoenix-default.svg`, fond uni et formes géométriques sobres, sans halo ni dégradé décoratif.
+- Thème GTK Phoenix et décorations Xfwm4 Phoenix ; leur rendu doit encore être validé dans une session réelle.
+- Thème d'icônes Phoenix, avec héritage Adwaita pour les icônes non encore dessinées.
+- Dock inférieur Docklike, flottant, centré et ajusté au contenu ; applications épinglées définies dans `/etc/xdg/xfce4/panel/docklike.rc`.
+- Lanceur Whisker Phoenix séparé des applications épinglées.
+- Capsule système supérieure droite prévue pour zone de notification, audio, alimentation si disponible, historique des notifications et horloge.
+- Raccourci `Super+G` pour Gaming Mode. Les autres raccourcis du cahier des charges ne sont pas déclarés disponibles tant qu'ils ne sont pas intégrés et testés.
 
-Whisker Menu est fourni par le paquet Debian `xfce4-whiskermenu-plugin`. XFCE Notify Daemon fournit le serveur de notifications et le plugin de journal. La configuration exacte et l'identifiant du plugin doivent être validés dans l'ISO Debian 13.
+La présence de ces fichiers ne prouve pas leur fonctionnement graphique. Le dock, les plugins XFCE, le nom de sortie du moniteur pour le fond d'écran et le thème doivent être testés sur l'ISO reconstruite.
 
-## Phoenix Control Center — prototype
+## Applications
 
-Une première application GTK4 est ajoutée au système Live :
+- Phoenix Control Center : prototype GTK4, intégré à l'image.
+- Phoenix Gaming Mode : prototype GTK4, intégré à l'image ; les réglages de performance pris en charge restent limités et réversibles.
+- Phoenix Code Mode : code source du prototype dans `applications/phoenix-code-mode/`, mais pas encore installé dans l'image Live.
+- Phoenix App Center : non implémenté.
 
-- Onglet **Notifications** : emplacement prévu pour l'historique et les réglages ; un bouton ouvre les paramètres XFCE existants.
-- Onglet **Quick Controls** : cartes d'état pour réseau, Bluetooth et audio.
-- NetworkManager et BlueZ sont interrogés via D-Bus pour les états réseau, Wi-Fi et Bluetooth.
-- Les demandes de bascule Wi-Fi et Bluetooth nécessitent une confirmation explicite et passent par les API natives, avec les autorisations normales de la session.
-- Le panneau audio liste les sorties et entrées, permet de choisir le périphérique par défaut, de régler le volume et le mute, et de gérer le volume/mute des applications en lecture.
-- Les commandes audio utilisent `pactl` dans la session utilisateur via la compatibilité PulseAudio de PipeWire.
-- Aucun `sudo`, shell administrateur ou helper privilégié personnalisé n'est utilisé.
-- Le gestionnaire d'écran liste les rétroéclairages sysfs ; la luminosité peut être appliquée via `brightnessctl` uniquement si les permissions de la session le permettent, avec une plage de 5 à 100 %.
-- Le Screen Cropper vérifie la géométrie puis dessine un aperçu schématique 2D proportionnel : orange pour la zone conservée, gris pour la zone exclue. Ce n'est ni une capture réelle de l'écran ni un recadrage appliqué.
-- Un script Screen Mask autonome et expérimental utilise une fenêtre dock X11 noire et les struts EWMH ; il refuse les configurations multi-écrans et vérifie `_NET_WORKAREA`. Il n'est pas intégré au Control Center et n'est pas validé à ce stade.
-- Le prototype Bluetooth agit sur le premier adaptateur détecté ; la sélection multi-adaptateur reste à faire.
-- Les profils audio avancés, l'égaliseur et les effets ne sont pas implémentés. Le premier prototype séparé de Phoenix Gaming Mode est installé dans `/usr/share/phoenix-game-mode/` et apparaît dans le menu des applications ; il gère quatre profils et lance les commandes configurées, avec intégration facultative à `gamemoderun` et `mangohud` lorsqu'ils sont installés. Il ne change pas encore les notifications, les priorités ou les services de fond. Le réglage de luminosité est conditionnel aux permissions du périphérique et de la session utilisateur.
-- Les paquets `python3-gi`, `gir1.2-gtk-4.0`, `python3-xlib`, `bluez` et `pulseaudio-utils` fournissent les dépendances des prototypes. Phoenix Gaming Mode réutilise les bindings GTK4 déjà installés ; `gamemode` et `mangohud` restent des intégrations facultatives non incluses par défaut.
+Les logiciels tiers mentionnés dans les exigences (Steam, VS Code, Wireshark, GNS3, Cisco Packet Tracer, Blender et autres) ne sont pas automatiquement installés ni déclarés compatibles. Leur intégration doit être évaluée séparément.
 
-Il s'agit toujours d'une fenêtre d'application, pas du panneau coulissant final. Les commandes D-Bus, l'autorisation réelle, la compatibilité JSON de pactl, les dialogues GTK, le comportement EWMH/Xfwm4 du Screen Mask et le comportement matériel doivent être testés dans l'ISO avant de considérer ces fonctions comme validées.
+## Contrôle Center — limites du prototype
 
-## Limites
+L'application propose des lectures et quelques contrôles de réseau, Bluetooth, audio et affichage. Les actions sont soumises aux permissions normales de la session et à confirmation lorsque nécessaire. Le Screen Cropper affiche un schéma, il n'applique pas de recadrage matériel. Le panneau latéral final et le centre de notifications Phoenix à deux onglets restent à développer.
 
-La configuration et l'application n'ont pas encore été compilées ni testées dans une ISO. Aucun résultat de build ou de test matériel n'est revendiqué.
+## Sécurité
+
+L'ouverture automatique de session est réservée au compte Live jetable. L'image n'inclut pas d'installateur. Aucun changement de partition ou d'installation sur le disque interne n'est effectué par le build.
+
+## Validation
+
+Suivre `docs/prototype-test-plan.md`. Le premier ISO a démarré, mais son rendu de bureau a été rejeté (fond Debian et panneau inadéquat). Le nouveau profil dock doit être reconstruit et vérifié en VirtualBox. Aucun rendu, test matériel ou résultat de performance n'est considéré validé sans preuve correspondante.
