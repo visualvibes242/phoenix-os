@@ -17,9 +17,9 @@
 - [ ] L'ISO démarre en BIOS/UEFI virtuel selon les scénarios.
 - [ ] Le système atteint l'écran de connexion.
 - [ ] La session XFCE démarre automatiquement dans le compte Live.
-- [ ] Le fond d'écran Phoenix s'affiche correctement.
+- [ ] Le fond d'écran Phoenix s'affiche réellement sur le moniteur XFCE actif (ne pas accepter le fond Debian par défaut).
 - [ ] Le thème sombre et les icônes Adwaita sont chargés.
-- [ ] La barre Phoenix apparaît en bas, avec une largeur et un centrage corrects.
+- [ ] Le dock Docklike apparaît en bas, flottant, centré et ajusté à son contenu (aucun espace vide artificiel).\n- [ ] Les applications épinglées (fichiers, terminal, Control Center, Gaming Mode) restent visibles sans fenêtre ouverte.\n- [ ] Les fenêtres ouvertes sont regroupées sous leurs icônes dans le dock.\n- [ ] La capsule système est séparée en haut à droite ; elle contient la zone de notification, le volume, l'alimentation/batterie si disponible, l'historique et l'horloge.
 - [ ] Le bouton du menu affiche le nom et l'icône Phoenix.
 - [ ] Le menu Whisker s'ouvre sans erreur.
 - [ ] La recherche trouve une application par son nom et sa description.
@@ -28,7 +28,7 @@
 - [ ] Un favori peut être ajouté, déplacé et retiré.
 - [ ] Les commandes de paramètres, verrouillage et déconnexion fonctionnent.
 - [ ] Les fenêtres ouvertes apparaissent dans la liste des tâches sous forme d'icônes.
-- [ ] La zone de notification et l'horloge sont visibles et fonctionnelles.
+- [ ] La zone de notification et l'horloge sont visibles en haut à droite, jamais dans le dock.
 - [ ] La barre ne masque pas les fenêtres et reste utilisable à différentes résolutions.
 
 ## C. Notifications XFCE
@@ -159,9 +159,9 @@
 - [ ] Vérifier les journaux XFCE et LightDM.
 - [ ] Vérifier l'absence de plugins manquants dans la barre.
 - [ ] Vérifier que la configuration de /etc/skel est bien appliquée au compte Live.
-- [ ] Vérifier que les fichiers Whisker et Notifyd sont bien chargés.
+- [ ] Vérifier que les fichiers Whisker, Docklike, Notifyd et la capsule système sont bien chargés.
 - [ ] Vérifier le comportement après fermeture puis réouverture de session.
-- [ ] Vérifier le comportement avec une résolution 1366×768.
+- [ ] Vérifier le comportement avec une résolution 1366×768.\n- [ ] Rejeter tout rendu qui conserve le fond Debian, une barre inférieure longue ou une grande zone vide dans le dock.
 - [ ] Clavier et souris fonctionnent.
 - [ ] Réseau virtuel fonctionnel.
 - [ ] Audio virtuel fonctionnel.
