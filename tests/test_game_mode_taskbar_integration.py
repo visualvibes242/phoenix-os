@@ -5,27 +5,34 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PANEL = ROOT / "build/live-image/config/includes.chroot/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml"
+DOCK_CONFIG = ROOT / "build/live-image/config/includes.chroot/etc/xdg/xfce4/panel/docklike.rc"
+PACKAGE_LIST = ROOT / "build/live-image/config/package-lists/phoenix-desktop.list.chroot"
 DESKTOP = ROOT / "build/live-image/config/includes.chroot/usr/share/applications/phoenix-game-mode.desktop"
 CONTROL_CENTER = ROOT / "applications/phoenix-control-center/main.py"
 LIVE_CONTROL_CENTER = ROOT / "build/live-image/config/includes.chroot/usr/share/phoenix-control-center/main.py"
 
 
 class GamingModeTaskbarIntegrationTests(unittest.TestCase):
-    def test_panel_launcher_is_registered_and_points_to_installed_desktop_entry(self):
-        tree = ET.parse(PANEL)
-        root = tree.getroot()
+    def test_docklike_plugin_is_registered_and_game_mode_is_pinned(self):
+        root = ET.parse(PANEL).getroot()
+        panels = root.find("./property[@name='panels']")
+        self.assertIsNotNone(panels)
+        dock_panel = panels.find("./property[@name='panel-2']")
+        self.assertIsNotNone(dock_panel)
+        self.assertEqual(dock_panel.find("./property[@name='length-adjust']").attrib.get("value"), "true")
         plugins = root.find("./property[@name='plugins']")
         self.assertIsNotNone(plugins)
-        launcher = plugins.find("./property[@name='plugin-6']")
-        self.assertIsNotNone(launcher)
-        self.assertEqual(launcher.attrib.get("value"), "launcher")
-        items = launcher.find("./property[@name='items']")
-        self.assertIsNotNone(items)
-        self.assertEqual(
-            [item.attrib.get("value") for item in items.findall("value")],
-            ["phoenix-game-mode.desktop"],
-        )
+        dock = plugins.find("./property[@name='plugin-7']")
+        self.assertIsNotNone(dock)
+        self.assertEqual(dock.attrib.get("value"), "docklike")
+        self.assertTrue(DOCK_CONFIG.is_file())
+        dock_config = DOCK_CONFIG.read_text(encoding="utf-8")
+        self.assertIn("phoenix-game-mode.desktop", dock_config)
+        self.assertIn("thunar.desktop", dock_config)
+        self.assertIn("xfce4-terminal.desktop", dock_config)
         self.assertTrue(DESKTOP.is_file())
+        packages = PACKAGE_LIST.read_text(encoding="utf-8")
+        self.assertIn("xfce4-docklike-plugin", packages)
 
     def test_quick_controls_reports_saved_state_and_opens_dashboard(self):
         source = CONTROL_CENTER.read_text(encoding="utf-8")
@@ -61,7 +68,6 @@ class GamingModeTaskbarIntegrationTests(unittest.TestCase):
             LIVE_CONTROL_CENTER.read_text(encoding="utf-8"),
         )
 
-
     def test_gaming_session_states_are_explicit_and_game_requires_process_confirmation(self):
         source = (ROOT / "applications/phoenix-game-mode/main.py").read_text(encoding="utf-8")
         for state in ("inactive", "preparing", "running", "closing", "finished"):
@@ -78,7 +84,6 @@ class GamingModeTaskbarIntegrationTests(unittest.TestCase):
         source = ROOT / "applications/phoenix-game-mode/main.py"
         live = ROOT / "build/live-image/config/includes.chroot/usr/share/phoenix-game-mode/main.py"
         self.assertEqual(source.read_text(encoding="utf-8"), live.read_text(encoding="utf-8"))
-
 
     def test_stop_launcher_is_limited_to_verified_non_steam_launcher(self):
         source = (ROOT / "applications/phoenix-game-mode/main.py").read_text(encoding="utf-8")
