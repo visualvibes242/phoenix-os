@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-# Phoenix OS — build the first Debian Live ISO.
+# Phoenix OS — build the Debian Live ISO.
 # This script configures and builds a Live image only; it does not install Phoenix OS.
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -46,7 +46,7 @@ lb config \
   --architectures amd64 \
   --binary-images iso-hybrid \
   --archive-areas "main contrib non-free-firmware" \
-  --debian-installer false
+  --debian-installer none
 
 printf '\nConfiguration terminée. Lancement de la construction...\n'
 lb build
