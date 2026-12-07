@@ -1,0 +1,9 @@
+[user]
+pinned=thunar.desktop;xfce4-terminal.desktop;phoenix-control-center.desktop;phoenix-game-mode.desktop;
+iconSize=42
+forceIconSize=true
+showPreviews=false
+showWindowCount=false
+indicatorColorFromTheme=false
+indicatorColor=#F08A36
+inactiveColor=#AAB4C0
