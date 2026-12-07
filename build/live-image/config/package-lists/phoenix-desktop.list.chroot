@@ -1,9 +1,11 @@
 # XFCE desktop session and basic desktop integration.
 xorg
-adwaita-gtk-theme
 adwaita-icon-theme
+librsvg2-common
 xfce4
 xfce4-whiskermenu-plugin
+xfce4-docklike-plugin
+xfce4-pulseaudio-plugin
 xfconf
 xfce4-terminal
 thunar
@@ -11,6 +13,8 @@ thunar-volman
 tumbler
 gvfs
 gvfs-backends
+network-manager
+network-manager-gnome
 lightdm
 lightdm-gtk-greeter
 xfce4-notifyd
