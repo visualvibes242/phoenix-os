@@ -45,7 +45,7 @@ La présence de ces fichiers ne prouve pas leur fonctionnement graphique. Le doc
 
 - Phoenix Control Center : prototype GTK4, intégré à l'image.
 - Phoenix Gaming Mode : prototype GTK4, intégré à l'image ; les réglages de performance pris en charge restent limités et réversibles.
-- Phoenix Code Mode : code source du prototype dans `applications/phoenix-code-mode/`, mais pas encore installé dans l'image Live.
+- Phoenix Code Mode : prototype installé dans `/usr/share/phoenix-code-mode/`, entrée de menu et raccourci `Super+C` configurés ; validation graphique encore nécessaire.
 - Phoenix App Center : non implémenté.
 
 Les logiciels tiers mentionnés dans les exigences (Steam, VS Code, Wireshark, GNS3, Cisco Packet Tracer, Blender et autres) ne sont pas automatiquement installés ni déclarés compatibles. Leur intégration doit être évaluée séparément.
