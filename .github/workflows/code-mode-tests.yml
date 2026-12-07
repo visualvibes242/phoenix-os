@@ -5,6 +5,9 @@ on:
     branches: [docs/project-foundation]
     paths:
       - "applications/phoenix-code-mode/**"
+      - "build/live-image/config/includes.chroot/usr/share/phoenix-code-mode/**"
+      - "build/live-image/config/includes.chroot/usr/share/applications/phoenix-code-mode.desktop"
+      - "build/live-image/config/includes.chroot/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml"
       - "tests/test_code_mode_*.py"
       - ".github/workflows/code-mode-tests.yml"
   pull_request:
