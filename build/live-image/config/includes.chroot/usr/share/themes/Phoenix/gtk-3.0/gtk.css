@@ -172,3 +172,38 @@ tooltip {
   color: @phoenix_text;
   background-color: alpha(@phoenix_accent, 0.28);
 }
+
+/* Phoenix floating dock: compact icons, restrained hover and active states. */
+#XfcePanelWindow {
+  border-radius: 14px;
+}
+
+#docklike-plugin {
+  padding: 3px 7px;
+}
+
+#docklike-plugin button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 3px;
+  margin: 0 3px;
+  border-radius: 10px;
+  color: @phoenix_text;
+  background-color: transparent;
+  background-image: none;
+  border: 1px solid transparent;
+  box-shadow: none;
+}
+
+#docklike-plugin .hover_group {
+  background-color: @phoenix_elevated;
+}
+
+#docklike-plugin .open_group {
+  background-color: alpha(@phoenix_text, 0.06);
+}
+
+#docklike-plugin .active_group {
+  background-color: alpha(@phoenix_accent, 0.12);
+  border-bottom: 2px solid @phoenix_accent;
+}
