@@ -1,0 +1,43 @@
+#!/bin/sh
+# Applique le fond d'écran Phoenix à chaque écran connecté, une seule fois par
+# profil utilisateur. Les choix faits ensuite par l'utilisateur sont conservés.
+# Le fichier du fond d'écran n'est jamais modifié.
+
+WALLPAPER=/usr/share/backgrounds/phoenix-os/phoenix-default.svg
+STATE_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/phoenix-os"
+MARKER="$STATE_DIR/wallpaper-initialized"
+
+[ -f "$MARKER" ] && exit 0
+[ -r "$WALLPAPER" ] || { echo "phoenix-wallpaper-init: $WALLPAPER introuvable" >&2; exit 1; }
+command -v xfconf-query >/dev/null 2>&1 || exit 0
+command -v xrandr >/dev/null 2>&1 || exit 0
+
+outputs=$(xrandr --query 2>/dev/null | awk '$2 == "connected" { print $1 }')
+# Aucun écran détecté : ne pas poser le marqueur, réessayer à la prochaine session.
+[ -n "$outputs" ] || exit 0
+
+workspaces=$(xfconf-query -c xfwm4 -p /general/workspace_count 2>/dev/null)
+case "$workspaces" in
+    ''|*[!0-9]*) workspaces=4 ;;
+esac
+
+set_prop() {
+    xfconf-query -c xfce4-desktop -p "$1" -n -t "$2" -s "$3"
+}
+
+status=0
+for output in $outputs; do
+    ws=0
+    while [ "$ws" -lt "$workspaces" ]; do
+        base="/backdrop/screen0/monitor$output/workspace$ws"
+        set_prop "$base/color-style" int 0 || status=1
+        set_prop "$base/image-style" int 5 || status=1
+        set_prop "$base/last-image" string "$WALLPAPER" || status=1
+        ws=$((ws + 1))
+    done
+done
+
+if [ "$status" -eq 0 ]; then
+    mkdir -p "$STATE_DIR" && : > "$MARKER"
+fi
+exit "$status"

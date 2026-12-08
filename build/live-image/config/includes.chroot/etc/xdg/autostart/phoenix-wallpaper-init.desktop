@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Phoenix OS — fond d'écran initial
+Comment=Applique le fond d'écran Phoenix aux écrans connectés lors de la première session
+Exec=/bin/sh /usr/lib/phoenix-os/phoenix-wallpaper-init
+OnlyShowIn=XFCE;
+NoDisplay=true
+Terminal=false
+X-GNOME-Autostart-enabled=true

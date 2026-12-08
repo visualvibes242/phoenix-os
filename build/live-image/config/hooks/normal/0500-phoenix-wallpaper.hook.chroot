@@ -1,0 +1,21 @@
+#!/bin/sh
+# Fait pointer l'alternative Debian « desktop-background » vers le fond Phoenix,
+# pour que le fond par défaut de XFCE soit celui de Phoenix même lorsqu'un écran
+# n'a aucune entrée dans xfce4-desktop.xml. Le fichier SVG n'est pas modifié.
+set -e
+
+WALLPAPER=/usr/share/backgrounds/phoenix-os/phoenix-default.svg
+
+if [ ! -f "$WALLPAPER" ]; then
+    echo "phoenix-wallpaper: $WALLPAPER absent de l'image" >&2
+    exit 1
+fi
+
+if update-alternatives --query desktop-background >/dev/null 2>&1; then
+    link=$(update-alternatives --query desktop-background | sed -n 's/^Link: //p')
+    update-alternatives --install "$link" desktop-background "$WALLPAPER" 90
+    update-alternatives --set desktop-background "$WALLPAPER"
+    echo "phoenix-wallpaper: desktop-background -> $WALLPAPER"
+else
+    echo "phoenix-wallpaper: alternative desktop-background absente (desktop-base non installé), étape ignorée"
+fi
