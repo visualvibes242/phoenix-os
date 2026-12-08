@@ -1,11 +1,13 @@
 # XFCE desktop session and basic desktop integration.
 xorg
 adwaita-icon-theme
+papirus-icon-theme
 librsvg2-common
 xfce4
 xfce4-whiskermenu-plugin
 xfce4-docklike-plugin
 xfce4-pulseaudio-plugin
+xfce4-power-manager-plugins
 xfconf
 xfce4-terminal
 thunar
@@ -21,6 +23,8 @@ xfce4-notifyd
 xfce4-power-manager
 xfce4-screenshooter
 pavucontrol
+# Navigateur épinglé dans le dock.
+firefox-esr
 # Phoenix Control Center GTK4 prototype.
 python3-gi
 gir1.2-gtk-4.0

@@ -16,8 +16,7 @@
       <property name="nrows" type="uint" value="1"/>
       <property name="mode" type="uint" value="0"/>
       <property name="autohide-behavior" type="uint" value="0"/>
-      <property name="background-style" type="uint" value="1"/>
-      <property name="background-alpha" type="uint" value="92"/>
+      <property name="background-style" type="uint" value="0"/>
       <property name="span-monitors" type="bool" value="false"/>
       <property name="plugin-ids" type="array">
         <value type="int" value="1"/>
@@ -28,7 +27,9 @@
       </property>
     </property>
 
-    <!-- macOS-inspired floating dock: content-sized and centered at the bottom. -->
+    <!-- Dock Phoenix : centré en bas, ajusté au contenu, masquage intelligent
+         (il ne se cache que lorsqu'une fenêtre le chevauche). Fond, translucidité
+         et arrondis viennent du thème GTK (background-style=0). -->
     <property name="panel-2" type="empty">
       <property name="position" type="string" value="p=10;x=0;y=0"/>
       <property name="length" type="uint" value="1"/>
@@ -38,9 +39,8 @@
       <property name="icon-size" type="uint" value="44"/>
       <property name="nrows" type="uint" value="1"/>
       <property name="mode" type="uint" value="0"/>
-      <property name="autohide-behavior" type="uint" value="0"/>
-      <property name="background-style" type="uint" value="1"/>
-      <property name="background-alpha" type="uint" value="94"/>
+      <property name="autohide-behavior" type="uint" value="1"/>
+      <property name="background-style" type="uint" value="0"/>
       <property name="span-monitors" type="bool" value="false"/>
       <property name="plugin-ids" type="array">
         <value type="int" value="6"/>
@@ -73,7 +73,7 @@
     <!-- Phoenix launcher remains separate from pinned/running application icons. -->
     <property name="plugin-6" type="string" value="whiskermenu">
       <property name="button-title" type="string" value="Phoenix"/>
-      <property name="button-icon" type="string" value="view-grid"/>
+      <property name="button-icon" type="string" value="phoenix-launcher"/>
       <property name="show-button-title" type="bool" value="false"/>
       <property name="show-menu-icons" type="bool" value="true"/>
       <property name="show-button-icon" type="bool" value="true"/>

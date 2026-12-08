@@ -1,0 +1,10 @@
+[user]
+pinned=/usr/share/applications/thunar.desktop;/usr/share/applications/firefox-esr.desktop;/usr/share/applications/xfce4-terminal.desktop;/usr/share/applications/phoenix-code-mode.desktop;/usr/share/applications/phoenix-game-mode.desktop;/usr/share/applications/phoenix-control-center.desktop;
+iconSize=44
+forceIconSize=true
+showPreviews=false
+showWindowCount=false
+indicatorStyle=1
+indicatorColorFromTheme=false
+indicatorColor=#F08A36
+inactiveColor=#AAB4C0

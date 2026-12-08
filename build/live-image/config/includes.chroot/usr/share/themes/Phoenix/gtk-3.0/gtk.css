@@ -121,11 +121,16 @@ tooltip {
   border-radius: 6px;
 }
 
-/* XFCE panel: compact, quiet taskbar surfaces. */
+/* XFCE panels (dock and system capsule).
+   background-style=0 in xfce4-panel.xml: background, translucency and corners
+   come from here. Translucency needs the xfwm4 compositor; without it the
+   background is drawn opaque. */
 #XfcePanelWindow, .xfce4-panel {
-  background-color: @phoenix_surface;
+  background-color: alpha(@phoenix_surface, 0.90);
+  background-image: none;
   color: @phoenix_text;
-  border: 1px solid @phoenix_border;
+  border: 1px solid alpha(@phoenix_text, 0.08);
+  border-radius: 16px;
   box-shadow: none;
 }
 
@@ -135,22 +140,22 @@ tooltip {
   background-image: none;
   background-color: transparent;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: 10px;
   box-shadow: none;
   padding: 4px 8px;
+  transition: background-color 120ms ease-out;
 }
 
 #XfcePanelWindow button:hover,
 .xfce4-panel button:hover {
-  background-color: @phoenix_elevated;
+  background-color: alpha(@phoenix_text, 0.08);
 }
 
 #XfcePanelWindow button:checked,
 .xfce4-panel button:checked,
 #XfcePanelWindow button:active,
 .xfce4-panel button:active {
-  background-color: #394656;
-  border-color: @phoenix_border;
+  background-color: alpha(@phoenix_text, 0.12);
 }
 
 /* Whisker menu: functional hierarchy, no ornamental cards. */
@@ -173,37 +178,31 @@ tooltip {
   background-color: alpha(@phoenix_accent, 0.28);
 }
 
-/* Phoenix floating dock: compact icons, restrained hover and active states. */
-#XfcePanelWindow {
-  border-radius: 14px;
-}
-
+/* Dock: regular spacing, quiet hover. The open/active indicator is drawn by
+   Docklike itself (dots, colours set in docklike-7.rc) so it is not duplicated
+   here with a border or a tinted background. */
 #docklike-plugin {
-  padding: 3px 7px;
+  padding: 4px 6px;
 }
 
 #docklike-plugin button {
-  min-width: 44px;
-  min-height: 44px;
-  padding: 3px;
-  margin: 0 3px;
-  border-radius: 10px;
+  min-width: 46px;
+  min-height: 46px;
+  padding: 2px;
+  margin: 0 2px;
+  border-radius: 12px;
   color: @phoenix_text;
   background-color: transparent;
   background-image: none;
-  border: 1px solid transparent;
+  border: none;
   box-shadow: none;
+  transition: background-color 120ms ease-out;
 }
 
 #docklike-plugin .hover_group {
-  background-color: @phoenix_elevated;
-}
-
-#docklike-plugin .open_group {
-  background-color: alpha(@phoenix_text, 0.06);
+  background-color: alpha(@phoenix_text, 0.08);
 }
 
 #docklike-plugin .active_group {
-  background-color: alpha(@phoenix_accent, 0.12);
-  border-bottom: 2px solid @phoenix_accent;
+  background-color: alpha(@phoenix_text, 0.06);
 }
