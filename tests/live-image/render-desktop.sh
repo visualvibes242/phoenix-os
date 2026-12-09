@@ -156,13 +156,25 @@ done
 # ------------------------------------------------------- 5. Contrôles de rendu
 section "Compositeur, fond d'écran, plugins chargés"
 as_user xfconf-query -c xfwm4 -p /general/use_compositing --create -t bool -s true >/dev/null 2>&1 || true
-sleep 2
-compositor_prop=$(xprop -display "$DISP" -root -notype _NET_WM_CM_S0 2>&1 || true)
+# La session XFCE peut démarrer xfwm4 avant que xfconf ait fini de charger
+# le profil utilisateur. On remplace alors explicitement le WM avec le
+# compositeur activé, comme le permet xfwm4 4.20.
+as_user xfwm4 --replace --compositor=on > "$OUT/xfwm-compositor.log" 2>&1 &
+compositor_ready=0
+for _ in $(seq 1 15); do
+  compositor_prop=$(xprop -display "$DISP" -root -notype _NET_WM_CM_S0 2>&1 || true)
+  if printf '%s' "$compositor_prop" | grep -Eq 'window id # 0x[1-9a-fA-F]'; then
+    compositor_ready=1
+    break
+  fi
+  sleep 1
+done
 echo "    propriété compositeur : $compositor_prop"
-if printf '%s' "$compositor_prop" | grep -Eq 'window id # 0x[1-9a-fA-F]'; then
-  ok "sélectionnaire de compositeur X11 détenu"
+if [ "$compositor_ready" -eq 1 ]; then
+  ok "sélectionnaire de compositeur X11 détenu par xfwm4"
 else
-  ko "le compositeur xfwm4 n'a pas acquis _NET_WM_CM_S0"
+  ko "le compositeur xfwm4 n'a pas acquis _NET_WM_CM_S0 (voir xfwm-compositor.log)"
+  cat "$OUT/xfwm-compositor.log" || true
 fi
 echo "    thème xfwm4 : $(as_user xfconf-query -c xfwm4 -p /general/theme 2>&1 || true)"
 echo "    thème GTK   : $(as_user xfconf-query -c xsettings -p /Net/ThemeName 2>&1 || true)"
@@ -171,10 +183,32 @@ echo "    icônes      : $(as_user xfconf-query -c xsettings -p /Net/IconThemeNa
   && ok "thème d'icônes actif : Phoenix" || warn "thème d'icônes actif différent de Phoenix"
 
 WP=/usr/share/backgrounds/phoenix-os/phoenix-default.svg
+# xfdesktop conserve parfois des clés héritées (monitor0/monitor1) pour des
+# écrans déconnectés. Seuls les connecteurs actuellement annoncés par Xrandr
+# sont pertinents : on vérifie chaque espace de travail de chaque écran actif.
 as_user xfconf-query -c xfce4-desktop -lv 2>/dev/null | grep last-image | tee "$OUT/xfdesktop-last-image.txt" || true
-if grep -q "$WP" "$OUT/xfdesktop-last-image.txt" && ! grep -v "$WP" "$OUT/xfdesktop-last-image.txt" | grep -q .; then
-  ok "xfdesktop : tous les fonds configurés pointent vers phoenix-default.svg"
-else ko "xfdesktop : un fond ne pointe pas vers phoenix-default.svg (voir xfdesktop-last-image.txt)"; fi
+mapfile -t CONNECTED_OUTPUTS < <(xrandr --display "$DISP" --query | awk '$2 == "connected" {print $1}')
+workspace_count=$(as_user xfconf-query -c xfwm4 -p /general/workspace_count 2>/dev/null || echo 1)
+case "$workspace_count" in ''|*[!0-9]*) workspace_count=1 ;; esac
+wallpaper_ok=1
+if [ "${#CONNECTED_OUTPUTS[@]}" -eq 0 ]; then
+  wallpaper_ok=0
+else
+  for output in "${CONNECTED_OUTPUTS[@]}"; do
+    for ws in $(seq 0 $((workspace_count - 1))); do
+      key="/backdrop/screen0/monitor${output}/workspace${ws}/last-image"
+      value=$(as_user xfconf-query -c xfce4-desktop -p "$key" 2>/dev/null || true)
+      printf '%s -> %s\n' "$key" "$value" >> "$OUT/active-wallpaper-check.txt"
+      [ "$value" = "$WP" ] || wallpaper_ok=0
+    done
+  done
+fi
+if [ "$wallpaper_ok" -eq 1 ]; then
+  ok "xfdesktop : fond Phoenix actif sur tous les écrans et espaces connectés"
+else
+  ko "xfdesktop : le fond Phoenix manque sur un écran/espace connecté (voir active-wallpaper-check.txt)"
+  cat "$OUT/active-wallpaper-check.txt" 2>/dev/null || true
+fi
 update-alternatives --query desktop-background 2>/dev/null | grep -q "Value: $WP" \
   && ok "alternative desktop-background -> fond Phoenix" || warn "alternative desktop-background non positionnée sur le fond Phoenix"
 [ -f "/home/$LIVE_USER/.config/phoenix-os/wallpaper-initialized" ] \
