@@ -118,8 +118,15 @@ Xvfb "$DISP" -screen 0 1920x1080x24 -ac -nolisten tcp \
   > "$OUT/xvfb.log" 2>&1 &
 for _ in $(seq 1 30); do xdpyinfo -display "$DISP" >/dev/null 2>&1 && break; sleep 1; done
 xdpyinfo -display "$DISP" >/dev/null 2>&1 && ok "serveur X (Xvfb) démarré" || { ko "Xvfb n'a pas démarré"; cat "$OUT/xvfb.log"; exit 1; }
-xdpyinfo -display "$DISP" | grep -E 'dimensions|Composite' | sed 's/^ */    /' | tee -a "$OUT/checks.log"
-xdpyinfo -display "$DISP" | grep -q '1920x1080' && ok "résolution 1920x1080" || ko "résolution inattendue"
+xdpyinfo -display "$DISP" > "$OUT/xdpyinfo.txt"
+grep -E 'dimensions|Composite' "$OUT/xdpyinfo.txt" | sed 's/^ */    /' | tee -a "$OUT/checks.log"
+# Éviter grep -q dans un pipeline sous pipefail : le SIGPIPE de xdpyinfo
+# pouvait faire échouer le contrôle alors que la résolution était correcte.
+if grep -F 'dimensions:    1920x1080 pixels' "$OUT/xdpyinfo.txt" >/dev/null; then
+  ok "résolution 1920x1080"
+else
+  ko "résolution inattendue"
+fi
 
 runuser -u "$LIVE_USER" -- env DISPLAY="$DISP" XDG_RUNTIME_DIR="$RUNDIR" HOME="/home/$LIVE_USER" \
   XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=XFCE LANG=C.UTF-8 \
@@ -159,9 +166,11 @@ done
 section "Compositeur, fond d'écran, plugins chargés"
 as_user xfconf-query -c xfwm4 -p /general/use_compositing --create -t bool -s true >/dev/null 2>&1 || true
 # La session XFCE peut démarrer xfwm4 avant que xfconf ait fini de charger
-# le profil utilisateur. On remplace alors explicitement le WM avec le
-# compositeur activé, comme le permet xfwm4 4.20.
-as_user xfwm4 --replace --compositor=on --daemon > "$OUT/xfwm-compositor.log" 2>&1 || true
+# le profil utilisateur. On remplace explicitement le WM avec le compositeur
+# activé. xfwm4 reste au premier plan : on le lance en arrière-plan côté shell.
+# L'option --daemon n'existe pas dans xfwm4 de Debian Trixie.
+as_user xfwm4 --replace --compositor=on > "$OUT/xfwm-compositor.log" 2>&1 &
+compositor_pid=$!
 compositor_ready=0
 for _ in $(seq 1 15); do
   compositor_prop=$(xprop -display "$DISP" -root -notype _NET_WM_CM_S0 2>&1 || true)
