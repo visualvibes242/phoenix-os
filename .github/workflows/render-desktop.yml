@@ -1,0 +1,46 @@
+name: Render Phoenix desktop (XFCE screenshot)
+
+# Rend le bureau Phoenix dans une vraie session XFCE/X11 sous Debian 13 Trixie
+# (Xvfb 1920x1080, xfwm4 avec compositeur) et joint les captures en artefact.
+# Rendu logiciel : ne remplace pas un test de l'ISO sur la machine cible.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [docs/project-foundation]
+    paths:
+      - "build/live-image/**"
+      - "tests/live-image/render-desktop.sh"
+      - ".github/workflows/render-desktop.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Render desktop in a Debian 13 Trixie container
+        run: |
+          mkdir -p out
+          docker run --rm --shm-size=1g \
+            -e REPO=/repo -e OUT=/out \
+            -v "$PWD:/repo:ro" -v "$PWD/out:/out" \
+            debian:trixie bash /repo/tests/live-image/render-desktop.sh
+
+      - name: Job summary
+        if: always()
+        run: |
+          if [ -f out/report.md ]; then cat out/report.md >> "$GITHUB_STEP_SUMMARY"; else echo "Aucun rapport produit (échec avant la fin du script)." >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: Upload screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phoenix-desktop-render
+          path: out/
+          if-no-files-found: warn
+          retention-days: 30

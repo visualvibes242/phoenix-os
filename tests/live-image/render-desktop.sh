@@ -1,0 +1,245 @@
+#!/usr/bin/env bash
+# Rend le bureau Phoenix OS dans une vraie session XFCE/X11 (xfwm4 + compositeur),
+# dans un conteneur Debian 13 « Trixie », puis prend des captures et contrôle
+# les composants. Lancé par .github/workflows/render-desktop.yml.
+#
+# Ce que cela valide : les paquets, les fichiers de configuration, les plugins
+# du panneau, le fond d'écran et le rendu logiciel d'XFCE sous Xvfb.
+# Ce que cela NE valide PAS : le démarrage de l'ISO, LightDM, le noyau, un vrai
+# GPU Intel, ni la fluidité sur la machine cible (voir report.md).
+set -Eeuo pipefail
+
+REPO="${REPO:-/repo}"
+OUT="${OUT:-/out}"
+CFG="$REPO/build/live-image/config"
+INC="$CFG/includes.chroot"
+LIVE_USER=phoenix
+DISP=:99
+mkdir -p "$OUT"
+: > "$OUT/checks.log"
+: > "$OUT/warnings.log"
+FAIL=0
+
+ok()   { echo "OK      $1" | tee -a "$OUT/checks.log"; }
+ko()   { echo "ÉCHEC   $1" | tee -a "$OUT/checks.log"; FAIL=1; }
+warn() { echo "AVERT.  $1" | tee -a "$OUT/checks.log" >> "$OUT/warnings.log"; }
+section() { echo; echo "== $1 =="; }
+
+export DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 LC_ALL=C.UTF-8
+
+# ---------------------------------------------------------------- 0. Hôte
+section "Environnement"
+# shellcheck disable=SC1091
+. /etc/os-release
+[ "${ID:-}" = debian ] && [ "${VERSION_CODENAME:-}" = trixie ] \
+  && ok "Debian 13 Trixie ($PRETTY_NAME)" || ko "hôte attendu : Debian trixie (trouvé : ${PRETTY_NAME:-?})"
+[ "$(dpkg --print-architecture)" = amd64 ] && ok "architecture amd64" || ko "architecture attendue : amd64"
+
+# Mêmes composants d'archive que scripts/build-live-iso.sh.
+sed -i 's/^Components: main$/Components: main contrib non-free-firmware/' /etc/apt/sources.list.d/debian.sources 2>/dev/null || true
+grep -q 'non-free-firmware' /etc/apt/sources.list.d/debian.sources \
+  && ok "composants APT : main contrib non-free-firmware" || warn "composants contrib/non-free-firmware non activés"
+# Empêche les paquets de démarrer des services dans le conteneur.
+printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d && chmod +x /usr/sbin/policy-rc.d
+apt-get update -qq
+
+# ------------------------------------------------- 1. Listes de paquets Live
+section "Paquets des listes Live"
+mapfile -t ALL < <(cat "$CFG"/package-lists/*.list.chroot | sed 's/#.*//' | tr -s ' \t' '\n' | sed '/^$/d' | sort -u)
+echo "${#ALL[@]} paquets déclarés dans build/live-image/config/package-lists"
+
+MISSING=()
+for p in "${ALL[@]}"; do
+  cand=$(apt-cache policy "$p" 2>/dev/null | awk '/Candidate:/ {print $2}')
+  if [ -z "$cand" ] || [ "$cand" = "(none)" ]; then MISSING+=("$p"); fi
+done
+if [ "${#MISSING[@]}" -eq 0 ]; then ok "tous les paquets des listes existent dans Trixie"
+else ko "paquets introuvables dans Trixie : ${MISSING[*]}"; fi
+
+# Non installables dans un conteneur : démarrage Live, init système, microcode et
+# firmwares (sans objet sans matériel). Tout le reste est installé tel quel.
+EXCLUDED=()
+INSTALL=()
+for p in "${ALL[@]}"; do
+  case "$p" in
+    live-boot|live-config|live-config-systemd|systemd-sysv|firmware-*) EXCLUDED+=("$p") ;;
+    *) INSTALL+=("$p") ;;
+  esac
+done
+warn "non installés dans le conteneur (sans objet hors ISO/matériel) : ${EXCLUDED[*]}"
+
+# Outils de test uniquement (absents de l'ISO).
+TOOLS=(xvfb xauth x11-utils xdotool imagemagick librsvg2-bin procps)
+
+section "Installation (avec les paquets recommandés, comme live-build)"
+apt-get install -y "${INSTALL[@]}" "${TOOLS[@]}" > "$OUT/apt-install.log" 2>&1 \
+  && ok "installation des paquets Phoenix réussie" \
+  || { ko "installation APT en échec (voir apt-install.log)"; tail -30 "$OUT/apt-install.log"; }
+
+# ---------------------------------------------- 2. Fichiers includes + hooks
+section "Fichiers includes.chroot et hooks"
+tar -C "$INC" --exclude=./README.md -cf - . | tar -C / -xf -
+ok "includes.chroot appliqué à la racine"
+
+for hook in "$CFG"/hooks/normal/*.hook.chroot; do
+  [ -f "$hook" ] || continue
+  name=$(basename "$hook")
+  cp "$hook" "/root/$name"; chmod +x "/root/$name"
+  if "/root/$name" > "$OUT/hook-$name.log" 2>&1; then ok "hook $name exécuté"; else ko "hook $name en échec (voir hook-$name.log)"; fi
+done
+
+# --------------------------------- 3. Plugins du panneau et applis épinglées
+section "Plugins du panneau et applications épinglées"
+PANEL_XML="$INC/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml"
+for plugin in $(sed -n 's/.*name="plugin-[0-9]*" type="string" value="\([^"]*\)".*/\1/p' "$PANEL_XML"); do
+  [ -f "/usr/share/xfce4/panel/plugins/$plugin.desktop" ] \
+    && ok "plugin de panneau installé : $plugin" || ko "plugin de panneau MANQUANT : $plugin"
+done
+for path in $(sed -n 's/^pinned=//p' /etc/xdg/xfce4/panel/docklike-7.rc | tr ';' '\n' | sed '/^$/d'); do
+  [ -f "$path" ] && ok "application épinglée présente : $(basename "$path")" || ko "application épinglée MANQUANTE : $path"
+done
+for icon in phoenix-launcher phoenix-game-mode phoenix-code-mode phoenix-control-center; do
+  [ -f "/usr/share/icons/Phoenix/scalable/apps/$icon.svg" ] && ok "icône $icon" || ko "icône $icon manquante"
+done
+[ -d /usr/share/icons/Papirus-Dark ] && ok "thème d'icônes Papirus-Dark installé" || ko "Papirus-Dark manquant"
+
+# --------------------------------------------------- 4. Session XFCE sous Xvfb
+section "Session XFCE/X11 (Xvfb 1920x1080, xfwm4 + compositeur)"
+id "$LIVE_USER" >/dev/null 2>&1 || useradd -m -k /etc/skel -s /bin/bash "$LIVE_USER"
+RUNDIR="/run/user/$(id -u "$LIVE_USER")"
+mkdir -p "$RUNDIR" && chown "$LIVE_USER:$LIVE_USER" "$RUNDIR" && chmod 700 "$RUNDIR"
+[ -f "/home/$LIVE_USER/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml" ] \
+  && ok "profil utilisateur créé depuis /etc/skel" || ko "/etc/skel n'a pas fourni la configuration XFCE"
+
+Xvfb "$DISP" -screen 0 1920x1080x24 -ac -nolisten tcp \
+  +extension COMPOSITE +extension DAMAGE +extension RENDER +extension XFIXES \
+  > "$OUT/xvfb.log" 2>&1 &
+for _ in $(seq 1 30); do xdpyinfo -display "$DISP" >/dev/null 2>&1 && break; sleep 1; done
+xdpyinfo -display "$DISP" >/dev/null 2>&1 && ok "serveur X (Xvfb) démarré" || { ko "Xvfb n'a pas démarré"; cat "$OUT/xvfb.log"; exit 1; }
+xdpyinfo -display "$DISP" | grep -E 'dimensions|Composite' | sed 's/^ */    /' | tee -a "$OUT/checks.log"
+xdpyinfo -display "$DISP" | grep -q '1920x1080' && ok "résolution 1920x1080" || ko "résolution inattendue"
+
+runuser -u "$LIVE_USER" -- env DISPLAY="$DISP" XDG_RUNTIME_DIR="$RUNDIR" HOME="/home/$LIVE_USER" \
+  XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=XFCE LANG=C.UTF-8 \
+  dbus-run-session -- startxfce4 > "$OUT/xfce-session.log" 2>&1 &
+
+as_user() {
+  local pid addr
+  pid=$(pgrep -u "$LIVE_USER" -x xfce4-session | head -1 || true)
+  addr=""
+  [ -n "$pid" ] && addr=$(tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null | sed -n 's/^DBUS_SESSION_BUS_ADDRESS=//p')
+  runuser -u "$LIVE_USER" -- env DISPLAY="$DISP" XDG_RUNTIME_DIR="$RUNDIR" HOME="/home/$LIVE_USER" \
+    DBUS_SESSION_BUS_ADDRESS="$addr" LANG=C.UTF-8 "$@"
+}
+
+READY=0
+for _ in $(seq 1 120); do
+  panels=$(xwininfo -display "$DISP" -root -tree 2>/dev/null | grep -c '"xfce4-panel"' || true)
+  if [ "${panels:-0}" -ge 2 ]; then READY=1; break; fi
+  sleep 1
+done
+if [ "$READY" -eq 1 ]; then ok "les deux panneaux (dock et capsule) sont affichés"
+else ko "les panneaux ne sont pas apparus en 120 s"; fi
+sleep 10   # laisse finir xfdesktop, l'autostart du fond et le chargement des icônes
+
+for proc in xfce4-session xfwm4 xfce4-panel xfdesktop xfsettingsd; do
+  pgrep -u "$LIVE_USER" -x "$proc" >/dev/null && ok "processus actif : $proc" || ko "processus absent : $proc"
+done
+
+# ------------------------------------------------------- 5. Contrôles de rendu
+section "Compositeur, fond d'écran, plugins chargés"
+if xprop -display "$DISP" -root -notype _NET_WM_CM_S0 2>/dev/null | grep -q 'window id'; then
+  ok "compositeur xfwm4 actif (propriété _NET_WM_CM_S0 détenue)"
+else
+  ko "le compositeur xfwm4 n'est pas actif : transparence et ombres non rendues"
+fi
+echo "    thème xfwm4 : $(as_user xfconf-query -c xfwm4 -p /general/theme 2>&1 || true)"
+echo "    thème GTK   : $(as_user xfconf-query -c xsettings -p /Net/ThemeName 2>&1 || true)"
+echo "    icônes      : $(as_user xfconf-query -c xsettings -p /Net/IconThemeName 2>&1 || true)"
+[ "$(as_user xfconf-query -c xsettings -p /Net/IconThemeName 2>/dev/null || true)" = Phoenix ] \
+  && ok "thème d'icônes actif : Phoenix" || warn "thème d'icônes actif différent de Phoenix"
+
+WP=/usr/share/backgrounds/phoenix-os/phoenix-default.svg
+as_user xfconf-query -c xfce4-desktop -lv 2>/dev/null | grep last-image | tee "$OUT/xfdesktop-last-image.txt" || true
+if grep -q "$WP" "$OUT/xfdesktop-last-image.txt" && ! grep -v "$WP" "$OUT/xfdesktop-last-image.txt" | grep -q .; then
+  ok "xfdesktop : tous les fonds configurés pointent vers phoenix-default.svg"
+else ko "xfdesktop : un fond ne pointe pas vers phoenix-default.svg (voir xfdesktop-last-image.txt)"; fi
+update-alternatives --query desktop-background 2>/dev/null | grep -q "Value: $WP" \
+  && ok "alternative desktop-background -> fond Phoenix" || warn "alternative desktop-background non positionnée sur le fond Phoenix"
+[ -f "/home/$LIVE_USER/.config/phoenix-os/wallpaper-initialized" ] \
+  && ok "script phoenix-wallpaper-init exécuté par l'autostart" || ko "phoenix-wallpaper-init n'a pas posé son marqueur"
+
+for plugin in $(sed -n 's/.*name="plugin-[0-9]*" type="string" value="\([^"]*\)".*/\1/p' "$PANEL_XML"); do
+  desk="/usr/share/xfce4/panel/plugins/$plugin.desktop"
+  module=$(sed -n 's/^X-XFCE-Module=//p' "$desk" | head -1)
+  internal=$(sed -n 's/^X-XFCE-Internal=//p' "$desk" | head -1)
+  if [ "$internal" = true ]; then ok "plugin $plugin : interne au panneau (chargement non isolable)"
+  elif pgrep -af 'panel/wrapper' | grep -q "lib${module}\.so"; then ok "plugin $plugin chargé (lib${module}.so)"
+  else ko "plugin $plugin NON chargé dans le panneau (lib${module}.so absent des processus)"; fi
+done
+
+# Erreurs de démarrage : certaines sont attendues dans un conteneur (pas de
+# systemd, pas de matériel) et ne sont qu'avertissement.
+if grep -iE 'failed to load (module|plugin)|cannot open shared object file|unable to (load|find) plugin' "$OUT/xfce-session.log" > "$OUT/startup-errors.txt"; then
+  ko "erreurs de chargement dans le journal de session (voir startup-errors.txt)"; head -10 "$OUT/startup-errors.txt"
+else ok "aucune erreur de chargement de module/plugin dans le journal de session"; fi
+n=$(grep -ciE 'warning|critical|error' "$OUT/xfce-session.log" || true)
+[ "${n:-0}" -gt 0 ] && warn "$n lignes warning/critical/error dans xfce-session.log (souvent liées au conteneur : pas de systemd, upower, GPU)"
+
+# ------------------------------------------------------------- 6. Captures
+section "Captures d'écran (Xvfb, rendu logiciel)"
+shot() {
+  local file="$OUT/$1.png" std
+  as_user import -window root "$file" 2>>"$OUT/import.log" || true
+  [ -s "$file" ] || { ko "capture $1 impossible"; return; }
+  [ "$(identify -format '%wx%h' "$file")" = 1920x1080 ] && ok "capture $1.png en 1920x1080" || ko "capture $1 : dimensions inattendues"
+  std=$(convert "$file" -colorspace Gray -format '%[fx:standard_deviation]' info:)
+  awk "BEGIN{exit !($std > 0.02)}" && ok "capture $1 non vide (écart-type $std)" || ko "capture $1 quasi uniforme : écran vide"
+}
+
+shot desktop
+
+# Le fond affiché doit correspondre au SVG rendu à part (zone hors panneaux).
+rsvg-convert -w 1920 -h 1080 "$WP" -o /tmp/wallpaper-ref.png
+convert "$OUT/desktop.png" -crop 1920x860+0+60 +repage /tmp/a.png
+convert /tmp/wallpaper-ref.png -crop 1920x860+0+60 +repage /tmp/b.png
+rmse=$(compare -metric RMSE /tmp/a.png /tmp/b.png null: 2>&1 | sed -n 's/.*(\(.*\)).*/\1/p')
+echo "    écart RMSE entre le bureau et le SVG de référence : ${rmse:-?}"
+if [ -n "${rmse:-}" ] && awk "BEGIN{exit !($rmse < 0.03)}"; then ok "le fond affiché correspond au SVG Phoenix (RMSE $rmse)"
+else ko "le fond affiché ne correspond pas au SVG Phoenix (RMSE ${rmse:-?})"; fi
+
+convert "$OUT/desktop.png" -gravity south -crop 900x120+0+0 +repage -resize 200% "$OUT/zoom-dock.png"
+convert "$OUT/desktop.png" -gravity northeast -crop 520x80+0+0 +repage -resize 200% "$OUT/zoom-capsule.png"
+
+as_user xfce4-popup-whiskermenu >/dev/null 2>&1 || warn "xfce4-popup-whiskermenu a échoué"
+sleep 3
+shot menu
+as_user xdotool key Escape >/dev/null 2>&1 || true
+sleep 1
+
+as_user thunar >/dev/null 2>&1 &
+as_user xfce4-terminal >/dev/null 2>&1 &
+sleep 8
+shot apps-open
+convert "$OUT/apps-open.png" -gravity south -crop 900x120+0+0 +repage -resize 200% "$OUT/zoom-dock-apps-open.png"
+
+# ------------------------------------------------------------- 7. Rapport
+{
+  echo "# Rendu du bureau Phoenix OS — rapport"
+  echo
+  echo "Debian 13 Trixie, XFCE/X11, xfwm4, Xvfb 1920x1080. Voir « Limites » avant de conclure."
+  echo
+  echo "## Contrôles"
+  echo '```'; cat "$OUT/checks.log"; echo '```'
+  echo
+  echo "## Limites de cette validation"
+  echo "- Rendu **logiciel** sous Xvfb : ce n'est **pas** une validation sur le GPU Intel UHD de la machine cible, ni sur son disque dur mécanique."
+  echo "- Le démarrage de l'ISO (live-boot, live-config, LightDM, ouverture automatique de session) n'est **pas** testé : la session est lancée par startxfce4."
+  echo "- Le compositeur xfwm4 est testé sur XRender, sans accélération ni synchronisation verticale. La transparence et les arrondis du dock se jugent sur les captures ; ni leur fluidité ni la consommation CPU/RAM ne sont représentatives."
+  echo "- Paquets exclus (sans objet dans un conteneur) : ${EXCLUDED[*]}"
+  echo "- Aucun fichier du dépôt n'est modifié ; le SVG du fond d'écran n'est que lu."
+} > "$OUT/report.md"
+
+section "Résultat"
+if [ "$FAIL" -eq 0 ]; then echo "Tous les contrôles sont passés."; else echo "Au moins un contrôle a échoué : voir checks.log."; fi
+exit "$FAIL"
