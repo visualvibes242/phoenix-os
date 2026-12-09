@@ -95,8 +95,8 @@ for plugin in $(sed -n 's/.*name="plugin-[0-9]*" type="string" value="\([^"]*\)"
   [ -f "/usr/share/xfce4/panel/plugins/$plugin.desktop" ] \
     && ok "plugin de panneau installé : $plugin" || ko "plugin de panneau MANQUANT : $plugin"
 done
-DOCK_RC="$INC/etc/xdg/xfce4/panel/docklike.rc"
-[ -f "$DOCK_RC" ] && ok "configuration globale Docklike présente (XDG_CONFIG_DIRS)" || ko "configuration globale Docklike absente"
+DOCK_RC="$INC/etc/skel/.config/xfce4/panel/docklike-7.rc"
+[ -f "$DOCK_RC" ] && ok "configuration utilisateur Docklike présente dans /etc/skel" || ko "configuration globale Docklike absente"
 for path in $(sed -n 's/^pinned=//p' "$DOCK_RC" 2>/dev/null | tr ';' '\n' | sed '/^$/d'); do
   [ -f "$path" ] && ok "application épinglée présente : $(basename "$path")" || ko "application épinglée MANQUANTE : $path"
 done
