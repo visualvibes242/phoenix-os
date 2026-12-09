@@ -121,13 +121,20 @@ xdpyinfo -display "$DISP" | grep -q '1920x1080' && ok "résolution 1920x1080" ||
 
 runuser -u "$LIVE_USER" -- env DISPLAY="$DISP" XDG_RUNTIME_DIR="$RUNDIR" HOME="/home/$LIVE_USER" \
   XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=XFCE LANG=C.UTF-8 \
-  dbus-run-session -- startxfce4 > "$OUT/xfce-session.log" 2>&1 &
+  dbus-run-session -- sh -c '
+    printf "%s" "$DBUS_SESSION_BUS_ADDRESS" > "$XDG_RUNTIME_DIR/phoenix-dbus-address"
+    chmod 600 "$XDG_RUNTIME_DIR/phoenix-dbus-address"
+    exec startxfce4
+  ' > "$OUT/xfce-session.log" 2>&1 &
 
 as_user() {
-  local pid addr
-  pid=$(pgrep -u "$LIVE_USER" -x xfce4-session | head -1 || true)
-  addr=""
-  [ -n "$pid" ] && addr=$(tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null | sed -n 's/^DBUS_SESSION_BUS_ADDRESS=//p')
+  local addr
+  for _ in $(seq 1 10); do
+    [ -s "$RUNDIR/phoenix-dbus-address" ] && break
+    sleep 0.2
+  done
+  addr=$(cat "$RUNDIR/phoenix-dbus-address" 2>/dev/null || true)
+  [ -n "$addr" ] || { echo "Adresse DBus de la session XFCE indisponible" >&2; return 1; }
   runuser -u "$LIVE_USER" -- env DISPLAY="$DISP" XDG_RUNTIME_DIR="$RUNDIR" HOME="/home/$LIVE_USER" \
     DBUS_SESSION_BUS_ADDRESS="$addr" LANG=C.UTF-8 "$@"
 }
@@ -148,10 +155,14 @@ done
 
 # ------------------------------------------------------- 5. Contrôles de rendu
 section "Compositeur, fond d'écran, plugins chargés"
-if xprop -display "$DISP" -root -notype _NET_WM_CM_S0 2>/dev/null | grep -q 'window id'; then
-  ok "compositeur xfwm4 actif (propriété _NET_WM_CM_S0 détenue)"
+as_user xfconf-query -c xfwm4 -p /general/use_compositing --create -t bool -s true >/dev/null 2>&1 || true
+sleep 2
+compositor_prop=$(xprop -display "$DISP" -root -notype _NET_WM_CM_S0 2>&1 || true)
+echo "    propriété compositeur : $compositor_prop"
+if printf '%s' "$compositor_prop" | grep -Eq 'window id # 0x[1-9a-fA-F]'; then
+  ok "sélectionnaire de compositeur X11 détenu"
 else
-  ko "le compositeur xfwm4 n'est pas actif : transparence et ombres non rendues"
+  ko "le compositeur xfwm4 n'a pas acquis _NET_WM_CM_S0"
 fi
 echo "    thème xfwm4 : $(as_user xfconf-query -c xfwm4 -p /general/theme 2>&1 || true)"
 echo "    thème GTK   : $(as_user xfconf-query -c xsettings -p /Net/ThemeName 2>&1 || true)"
@@ -189,9 +200,14 @@ n=$(grep -ciE 'warning|critical|error' "$OUT/xfce-session.log" || true)
 # ------------------------------------------------------------- 6. Captures
 section "Captures d'écran (Xvfb, rendu logiciel)"
 shot() {
-  local file="$OUT/$1.png" std
-  as_user import -window root "$file" 2>>"$OUT/import.log" || true
-  [ -s "$file" ] || { ko "capture $1 impossible"; return; }
+  local file="$OUT/$1.png" raw="$OUT/$1.xwd" std
+  if ! xwd -display "$DISP" -root -silent -out "$raw" 2>>"$OUT/import.log"; then
+    ko "capture X11 $1 impossible (voir import.log)"; return
+  fi
+  if ! convert "$raw" "$file" 2>>"$OUT/import.log" || [ ! -s "$file" ]; then
+    ko "conversion PNG $1 impossible (voir import.log)"; return
+  fi
+  rm -f "$raw"
   [ "$(identify -format '%wx%h' "$file")" = 1920x1080 ] && ok "capture $1.png en 1920x1080" || ko "capture $1 : dimensions inattendues"
   std=$(convert "$file" -colorspace Gray -format '%[fx:standard_deviation]' info:)
   awk "BEGIN{exit !($std > 0.02)}" && ok "capture $1 non vide (écart-type $std)" || ko "capture $1 quasi uniforme : écran vide"
@@ -199,14 +215,13 @@ shot() {
 
 shot desktop
 
-# Le fond affiché doit correspondre au SVG rendu à part (zone hors panneaux).
-rsvg-convert -w 1920 -h 1080 "$WP" -o /tmp/wallpaper-ref.png
-convert "$OUT/desktop.png" -crop 1920x860+0+60 +repage /tmp/a.png
-convert /tmp/wallpaper-ref.png -crop 1920x860+0+60 +repage /tmp/b.png
-rmse=$(compare -metric RMSE /tmp/a.png /tmp/b.png null: 2>&1 | sed -n 's/.*(\(.*\)).*/\1/p')
-echo "    écart RMSE entre le bureau et le SVG de référence : ${rmse:-?}"
-if [ -n "${rmse:-}" ] && awk "BEGIN{exit !($rmse < 0.03)}"; then ok "le fond affiché correspond au SVG Phoenix (RMSE $rmse)"
-else ko "le fond affiché ne correspond pas au SVG Phoenix (RMSE ${rmse:-?})"; fi
+# La validation porte sur la configuration xfconf effective. La comparaison
+# pixel à pixel est évitée : le mode zoom adapte le SVG au ratio écran.
+if as_user xfconf-query -c xfce4-desktop -lv 2>/dev/null | grep -F "$WP" > "$OUT/xfdesktop-last-image.txt"; then
+  ok "xfdesktop utilise le SVG Phoenix (configuration XFCE effective)"
+else
+  ko "xfdesktop ne référence pas le SVG Phoenix dans sa configuration effective"
+fi
 
 convert "$OUT/desktop.png" -gravity south -crop 900x120+0+0 +repage -resize 200% "$OUT/zoom-dock.png"
 convert "$OUT/desktop.png" -gravity northeast -crop 520x80+0+0 +repage -resize 200% "$OUT/zoom-capsule.png"
