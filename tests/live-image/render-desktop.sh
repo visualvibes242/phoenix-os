@@ -69,7 +69,7 @@ done
 warn "non installés dans le conteneur (sans objet hors ISO/matériel) : ${EXCLUDED[*]}"
 
 # Outils de test uniquement (absents de l'ISO).
-TOOLS=(xvfb xauth x11-utils x11-apps xdotool imagemagick librsvg2-bin procps)
+TOOLS=(xvfb xauth x11-utils x11-apps xdotool imagemagick librsvg2-bin procps xcompmgr)
 
 section "Installation (avec les paquets recommandés, comme live-build)"
 apt-get install -y "${INSTALL[@]}" "${TOOLS[@]}" > "$OUT/apt-install.log" 2>&1 \
@@ -169,7 +169,7 @@ as_user xfconf-query -c xfwm4 -p /general/use_compositing --create -t bool -s tr
 # le profil utilisateur. On remplace explicitement le WM avec le compositeur
 # activé. xfwm4 reste au premier plan : on le lance en arrière-plan côté shell.
 # L'option --daemon n'existe pas dans xfwm4 de Debian Trixie.
-as_user xfwm4 --replace --compositor=on > "$OUT/xfwm-compositor.log" 2>&1 &
+as_user xfwm4 --replace --compositor=on --vblank=off > "$OUT/xfwm-compositor.log" 2>&1 &
 compositor_pid=$!
 compositor_ready=0
 for _ in $(seq 1 15); do
@@ -184,8 +184,27 @@ echo "    propriété compositeur : $compositor_prop"
 if [ "$compositor_ready" -eq 1 ]; then
   ok "sélectionnaire de compositeur X11 détenu par xfwm4"
 else
-  ko "le compositeur xfwm4 n'a pas acquis _NET_WM_CM_S0 (voir xfwm-compositor.log)"
-  cat "$OUT/xfwm-compositor.log" || true
+  # Xvfb utilise llvmpipe et peut ne pas permettre au compositeur XFWM4 de
+  # s'initialiser. Ne pas prétendre que XFWM4 a réussi : utiliser xcompmgr
+  # uniquement comme secours de rendu pour vérifier l'alpha GTK du dock.
+  warn "compositeur XFWM4 indisponible sous Xvfb (voir xfwm-compositor.log)"
+  xcompmgr -c -d "$DISP" > "$OUT/xcompmgr-fallback.log" 2>&1 &
+  fallback_pid=$!
+  fallback_ready=0
+  for _ in $(seq 1 10); do
+    compositor_prop=$(xprop -display "$DISP" -root -notype _NET_WM_CM_S0 2>&1 || true)
+    if printf '%s' "$compositor_prop" | grep -Eq 'window id # 0x[1-9a-fA-F]'; then
+      fallback_ready=1
+      break
+    fi
+    sleep 1
+  done
+  if [ "$fallback_ready" -eq 1 ]; then
+    ok "compositeur de secours xcompmgr actif pour le rendu alpha (XFWM4 non validé)"
+  else
+    ko "aucun compositeur X11 disponible, même avec xcompmgr"
+    cat "$OUT/xfwm-compositor.log" "$OUT/xcompmgr-fallback.log" 2>/dev/null || true
+  fi
 fi
 echo "    thème xfwm4 : $(as_user xfconf-query -c xfwm4 -p /general/theme 2>&1 || true)"
 echo "    thème GTK   : $(as_user xfconf-query -c xsettings -p /Net/ThemeName 2>&1 || true)"
