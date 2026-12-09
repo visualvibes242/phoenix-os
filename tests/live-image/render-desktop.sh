@@ -161,7 +161,7 @@ as_user xfconf-query -c xfwm4 -p /general/use_compositing --create -t bool -s tr
 # La session XFCE peut démarrer xfwm4 avant que xfconf ait fini de charger
 # le profil utilisateur. On remplace alors explicitement le WM avec le
 # compositeur activé, comme le permet xfwm4 4.20.
-as_user xfwm4 --replace --compositor=on > "$OUT/xfwm-compositor.log" 2>&1 &
+as_user xfwm4 --replace --compositor=on --daemon > "$OUT/xfwm-compositor.log" 2>&1 || true
 compositor_ready=0
 for _ in $(seq 1 15); do
   compositor_prop=$(xprop -display "$DISP" -root -notype _NET_WM_CM_S0 2>&1 || true)
