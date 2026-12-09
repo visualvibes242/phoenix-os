@@ -124,10 +124,10 @@ for _ in $(seq 1 30); do xdpyinfo -display "$DISP" >/dev/null 2>&1 && break; sle
 xdpyinfo -display "$DISP" >/dev/null 2>&1 && ok "serveur X (Xvfb) démarré" || { ko "Xvfb n'a pas démarré"; cat "$OUT/xvfb.log"; exit 1; }
 xdpyinfo -display "$DISP" > "$OUT/xdpyinfo.txt"
 grep -E 'dimensions|Composite|depths \(' "$OUT/xdpyinfo.txt" | sed 's/^ */    /' | tee -a "$OUT/checks.log"
-if grep -Eq '^  depth 32, (\([0-9]+ visuals?\)|visuals)' "$OUT/xdpyinfo.txt"; then
-  ok "Xvfb expose une profondeur 32 bits pour les surfaces alpha"
+if grep -qE 'depth: +32 planes' "$OUT/xdpyinfo.txt"; then
+  ok "Xvfb expose des visuels 32 bits utilisables pour les surfaces alpha"
 else
-  warn "Xvfb n'annonce pas de visuel 32 bits ; la transparence arrondie peut rester imparfaite dans ce rendu"
+  warn "Xvfb n'annonce aucun visuel 32 bits ; les coins transparents peuvent rester noirs dans ce rendu"
 fi
 # Éviter grep -q dans un pipeline sous pipefail : le SIGPIPE de xdpyinfo
 # pouvait faire échouer le contrôle alors que la résolution était correcte.
