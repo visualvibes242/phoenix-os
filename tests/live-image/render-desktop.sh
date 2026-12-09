@@ -178,38 +178,20 @@ for _ in $(seq 1 10); do
 done
 [ "$wm_ready" -eq 1 ] && ok "xfwm4 actif avec composition désactivée" || ko "xfwm4 absent après désactivation de la composition"
 
-# Attendre que XFWM4 libère effectivement le sélectionnaire avant xcompmgr.
-selection_released=0
-for _ in $(seq 1 10); do
-  compositor_prop=$(xprop -display "$DISP" -root -notype _NET_WM_CM_S0 2>&1 || true)
-  if ! printf '%s' "$compositor_prop" | grep -Eq 'window id # 0x[1-9a-fA-F]'; then
-    selection_released=1
-    break
-  fi
-  sleep 1
-done
-if [ "$selection_released" -eq 1 ]; then
-  xcompmgr -c -d "$DISP" > "$OUT/xcompmgr-fallback.log" 2>&1 &
-  fallback_pid=$!
-  fallback_ready=0
-  for _ in $(seq 1 10); do
-    compositor_prop=$(xprop -display "$DISP" -root -notype _NET_WM_CM_S0 2>&1 || true)
-    if printf '%s' "$compositor_prop" | grep -Eq 'window id # 0x[1-9a-fA-F]'; then
-      fallback_ready=1
-      break
-    fi
-    sleep 1
-  done
-  if [ "$fallback_ready" -eq 1 ]; then
-    ok "xcompmgr possède _NET_WM_CM_S0 ; transparence testable (composition XFWM4 désactivée)"
-  else
-    ko "xcompmgr n'a pas réussi à prendre _NET_WM_CM_S0"
-    cat "$OUT/xfwm-compositor.log" "$OUT/xcompmgr-fallback.log" 2>/dev/null || true
-  fi
+# xprop -root ne permet PAS d'interroger une sélection X11 :
+# _NET_WM_CM_S0 est une sélection, pas une propriété de la fenêtre racine.
+# xcompmgr quitte normalement s'il ne peut pas devenir le gestionnaire de
+# composition (un autre compositeur possède déjà la sélection). Sa survie
+# après le délai de démarrage est donc le contrôle pertinent ici.
+sleep 2
+xcompmgr -c -d "$DISP" > "$OUT/xcompmgr-fallback.log" 2>&1 &
+fallback_pid=$!
+sleep 2
+if kill -0 "$fallback_pid" 2>/dev/null; then
+  ok "xcompmgr actif après démarrage (XFWM4 conserve la gestion des fenêtres, composition déléguée)"
 else
-  ko "XFWM4 n'a pas libéré _NET_WM_CM_S0 malgré --compositor=off"
-  echo "$compositor_prop"
-  cat "$OUT/xfwm-compositor.log" 2>/dev/null || true
+  ko "xcompmgr s'est arrêté au démarrage ; voir xfwm-compositor.log et xcompmgr-fallback.log"
+  cat "$OUT/xfwm-compositor.log" "$OUT/xcompmgr-fallback.log" 2>/dev/null || true
 fi
 echo "    thème xfwm4 : $(as_user xfconf-query -c xfwm4 -p /general/theme 2>&1 || true)"
 echo "    thème GTK   : $(as_user xfconf-query -c xsettings -p /Net/ThemeName 2>&1 || true)"
