@@ -14,6 +14,9 @@ ko()  { echo "ÉCHEC $1"; fail=1; }
 check() { if eval "$2"; then ok "$1"; else ko "$1"; fi; }
 
 check "xfce4-panel.xml est du XML valide" "python3 -c 'import sys,xml.dom.minidom as m; m.parse(sys.argv[1])' '$PANEL'"
+check "les deux panneaux utilisent un fond de couleur (pas none)" "[ \$(grep -c 'name=\"background-style\" type=\"uint\" value=\"1\"' '$PANEL') -eq 2 ]"
+check "les deux panneaux utilisent la surface Phoenix opaque" "[ \$(grep -c 'name=\"background-rgba\" type=\"array\"' '$PANEL') -eq 2 ] && [ \$(grep -c 'value=\"1.000000\"' '$PANEL') -eq 2 ]"
+check "les séparateurs transparents encadrent les deux panneaux" "grep -q 'value=\"10\"' '$PANEL' && grep -q 'value=\"11\"' '$PANEL' && grep -q 'value=\"8\"' '$PANEL' && grep -q 'value=\"9\"' '$PANEL'"
 check "le plugin 7 est Docklike (nom du fichier docklike-7.rc)" "grep -q 'name=\"plugin-7\" type=\"string\" value=\"docklike\"' '$PANEL'"
 check "docklike-7.rc présent" "[ -f '$DOCK' ]"
 check "ancien docklike.rc (jamais lu par le plugin) supprimé" "[ ! -e '$INC/etc/xdg/xfce4/panel/docklike.rc' ]"
