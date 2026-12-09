@@ -31,6 +31,21 @@ jobs:
             -v "$PWD:/repo:ro" -v "$PWD/out:/out" \
             debian:trixie bash /repo/tests/live-image/render-desktop.sh
 
+      # Le conteneur tourne en root : ses fichiers appartiennent à root. On rend la
+      # propriété à l'utilisateur du runner (lecture par l'upload, nettoyage final),
+      # même si le rendu a échoué.
+      - name: Fix output ownership and permissions
+        if: always()
+        run: |
+          if [ -d out ]; then
+            sudo chown -R "$(id -u):$(id -g)" out
+            chmod -R u+rwX,go+rX out
+            echo "Contenu de out/ :"
+            ls -la out
+          else
+            echo "out/ n'existe pas"
+          fi
+
       - name: Job summary
         if: always()
         run: |
