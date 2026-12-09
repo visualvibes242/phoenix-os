@@ -69,7 +69,7 @@ done
 warn "non installés dans le conteneur (sans objet hors ISO/matériel) : ${EXCLUDED[*]}"
 
 # Outils de test uniquement (absents de l'ISO).
-TOOLS=(xvfb xauth x11-utils xdotool imagemagick librsvg2-bin procps)
+TOOLS=(xvfb xauth x11-utils x11-apps xdotool imagemagick librsvg2-bin procps)
 
 section "Installation (avec les paquets recommandés, comme live-build)"
 apt-get install -y "${INSTALL[@]}" "${TOOLS[@]}" > "$OUT/apt-install.log" 2>&1 \
