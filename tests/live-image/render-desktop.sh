@@ -167,6 +167,20 @@ if [ "$READY" -eq 1 ]; then ok "les deux panneaux (dock et capsule) sont affich�
 else ko "les panneaux ne sont pas apparus en 120 s"; fi
 sleep 10   # laisse finir xfdesktop, l'autostart du fond et le chargement des icônes
 
+# Diagnostiquer le visuel X11 réellement choisi par les fenêtres des panneaux.
+# Une profondeur 24 sans canal alpha explique les coins noirs malgré le CSS.
+xwininfo -display "$DISP" -root -tree > "$OUT/x-window-tree.txt" 2>&1 || true
+while read -r wid; do
+  [ -n "$wid" ] || continue
+  xwininfo -display "$DISP" -id "$wid" -all 2>/dev/null \
+    | grep -E 'xwininfo:|Depth:|Visual:|Map State:' >> "$OUT/panel-window-visuals.txt" || true
+done < <(sed -n 's/^ *\\(0x[0-9a-fA-F]*\\) .*"xfce4-panel".*/\\1/p' "$OUT/x-window-tree.txt")
+if [ -s "$OUT/panel-window-visuals.txt" ]; then
+  cat "$OUT/panel-window-visuals.txt" | tee -a "$OUT/checks.log"
+else
+  warn "impossible de lire les visuels X11 des fenêtres de panneau"
+fi
+
 for proc in xfce4-session xfwm4 xfce4-panel xfdesktop xfsettingsd; do
   pgrep -u "$LIVE_USER" -x "$proc" >/dev/null && ok "processus actif : $proc" || ko "processus absent : $proc"
 done
