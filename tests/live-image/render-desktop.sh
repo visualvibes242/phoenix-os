@@ -271,7 +271,9 @@ n=$(grep -ciE 'warning|critical|error' "$OUT/xfce-session.log" || true)
 section "Captures d'écran (Xvfb, rendu logiciel)"
 shot() {
   local file="$OUT/$1.png" raw="$OUT/$1.xwd" std
-  if ! xwd -display "$DISP" -root -silent -out "$raw" 2>>"$OUT/import.log"; then
+  # -screen captures the composed screen, including ARGB panel windows; -root alone
+  # reads the root drawable and can show transparent panel corners as black.
+  if ! xwd -display "$DISP" -screen -silent -out "$raw" 2>>"$OUT/import.log"; then
     ko "capture X11 $1 impossible (voir import.log)"; return
   fi
   if ! convert "$raw" "$file" 2>>"$OUT/import.log" || [ ! -s "$file" ]; then
