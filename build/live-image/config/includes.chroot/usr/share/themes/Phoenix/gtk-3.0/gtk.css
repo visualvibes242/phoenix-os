@@ -122,16 +122,21 @@ tooltip {
 }
 
 /* XFCE panels (dock and system capsule).
-   background-style=0 in xfce4-panel.xml: background, translucency and corners
-   come from here. Translucency needs the xfwm4 compositor; without it the
-   background is drawn opaque. */
+   xfce4-panel 4.20 creates separate wrapper windows for external plugins.
+   The panel background is configured as one solid Phoenix surface in xfconf;
+   only the two main panel windows are rounded. Plugin wrappers stay square so
+   they cannot paint over the rounded corners or create dark notches. */
 #XfcePanelWindow, .xfce4-panel {
-  background-color: alpha(@phoenix_surface, 0.90);
-  background-image: none;
   color: @phoenix_text;
-  border: 1px solid alpha(@phoenix_text, 0.08);
-  border-radius: 16px;
   box-shadow: none;
+}
+
+.panel-1, .panel-2 {
+  border-radius: 16px;
+}
+
+#XfcePanelWindowWrapper {
+  border-radius: 0;
 }
 
 #XfcePanelWindow button,
