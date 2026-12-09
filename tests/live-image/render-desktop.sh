@@ -69,7 +69,7 @@ done
 warn "non installés dans le conteneur (sans objet hors ISO/matériel) : ${EXCLUDED[*]}"
 
 # Outils de test uniquement (absents de l'ISO).
-TOOLS=(xvfb xauth x11-utils x11-apps xdotool imagemagick librsvg2-bin procps xcompmgr)
+TOOLS=(xvfb xauth x11-utils x11-apps xdotool imagemagick librsvg2-bin procps)
 
 section "Installation (avec les paquets recommandés, comme live-build)"
 apt-get install -y "${INSTALL[@]}" "${TOOLS[@]}" > "$OUT/apt-install.log" 2>&1 \
@@ -164,35 +164,17 @@ done
 
 # ------------------------------------------------------- 5. Contrôles de rendu
 section "Compositeur, fond d'écran, plugins chargés"
-# Pour tester la transparence GTK sous Xvfb, un seul gestionnaire doit
-# posséder _NET_WM_CM_S0. XFWM4 garde la gestion des fenêtres mais cède la
-# composition à xcompmgr. On désactive d'abord sa composition via xfconf,
-# puis on le remplace explicitement avec --compositor=off.
-as_user xfconf-query -c xfwm4 -p /general/use_compositing --create -t bool -s false >/dev/null 2>&1 || true
-as_user xfwm4 --replace --compositor=off --vblank=off > "$OUT/xfwm-compositor.log" 2>&1 &
-wm_replace_pid=$!
-wm_ready=0
-for _ in $(seq 1 10); do
-  pgrep -u "$LIVE_USER" -x xfwm4 >/dev/null && { wm_ready=1; break; }
-  sleep 1
-done
-[ "$wm_ready" -eq 1 ] && ok "xfwm4 actif avec composition désactivée" || ko "xfwm4 absent après désactivation de la composition"
-
-# xprop -root ne permet PAS d'interroger une sélection X11 :
-# _NET_WM_CM_S0 est une sélection, pas une propriété de la fenêtre racine.
-# xcompmgr quitte normalement s'il ne peut pas devenir le gestionnaire de
-# composition (un autre compositeur possède déjà la sélection). Sa survie
-# après le délai de démarrage est donc le contrôle pertinent ici.
-sleep 2
-xcompmgr -c -d "$DISP" > "$OUT/xcompmgr-fallback.log" 2>&1 &
-fallback_pid=$!
-sleep 2
-if kill -0 "$fallback_pid" 2>/dev/null; then
-  ok "xcompmgr actif après démarrage (XFWM4 conserve la gestion des fenêtres, composition déléguée)"
+# Le thème Phoenix applique alpha(@phoenix_surface, 0.90) au panneau.
+# Il faut conserver le compositeur XFWM4 actif pendant les captures : le
+# désactiver puis le remplacer par xcompmgr ne valide pas le rendu prévu
+# par la session réelle et peut produire un panneau opaque/noir.
+compositing=$(as_user xfconf-query -c xfwm4 -p /general/use_compositing 2>/dev/null || true)
+if [ "$compositing" = "true" ]; then
+  ok "composition XFWM4 activée dans la session (nécessaire à la transparence GTK)"
 else
-  ko "xcompmgr s'est arrêté au démarrage ; voir xfwm-compositor.log et xcompmgr-fallback.log"
-  cat "$OUT/xfwm-compositor.log" "$OUT/xcompmgr-fallback.log" 2>/dev/null || true
+  ko "composition XFWM4 désactivée : le thème translucide du dock ne peut pas être validé"
 fi
+pgrep -u "$LIVE_USER" -x xfwm4 >/dev/null && ok "gestionnaire de fenêtres XFWM4 actif" || ko "gestionnaire de fenêtres XFWM4 absent"
 echo "    thème xfwm4 : $(as_user xfconf-query -c xfwm4 -p /general/theme 2>&1 || true)"
 echo "    thème GTK   : $(as_user xfconf-query -c xsettings -p /Net/ThemeName 2>&1 || true)"
 echo "    icônes      : $(as_user xfconf-query -c xsettings -p /Net/IconThemeName 2>&1 || true)"
@@ -305,7 +287,7 @@ convert "$OUT/apps-open.png" -gravity south -crop 900x120+0+0 +repage -resize 20
   echo "## Limites de cette validation"
   echo "- Rendu **logiciel** sous Xvfb : ce n'est **pas** une validation sur le GPU Intel UHD de la machine cible, ni sur son disque dur mécanique."
   echo "- Le démarrage de l'ISO (live-boot, live-config, LightDM, ouverture automatique de session) n'est **pas** testé : la session est lancée par startxfce4."
-  echo "- Le compositeur xfwm4 est testé sur XRender, sans accélération ni synchronisation verticale. La transparence et les arrondis du dock se jugent sur les captures ; ni leur fluidité ni la consommation CPU/RAM ne sont représentatives."
+  echo "- Le compositeur XFWM4 reste activé pour les captures afin de permettre le rendu alpha du thème. Xvfb utilise un rendu logiciel : ni la fluidité, ni l’accélération GPU, ni la consommation CPU/RAM ne sont représentatives."
   echo "- Paquets exclus (sans objet dans un conteneur) : ${EXCLUDED[*]}"
   echo "- Aucun fichier du dépôt n'est modifié ; le SVG du fond d'écran n'est que lu."
 } > "$OUT/report.md"
