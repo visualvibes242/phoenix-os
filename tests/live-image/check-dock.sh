@@ -5,7 +5,7 @@ set -u
 CFG=build/live-image/config
 INC=$CFG/includes.chroot
 PANEL=$INC/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml
-DOCK=$INC/etc/xdg/xfce4/panel/docklike-7.rc
+DOCK=$INC/etc/skel/.config/xfce4/panel/docklike-7.rc
 ICONS=$INC/usr/share/icons/Phoenix
 PKGS=$CFG/package-lists
 fail=0
