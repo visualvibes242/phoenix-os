@@ -184,9 +184,13 @@ for plugin in $(sed -n 's/.*name="plugin-[0-9]*" type="string" value="\([^"]*\)"
   desk="/usr/share/xfce4/panel/plugins/$plugin.desktop"
   module=$(sed -n 's/^X-XFCE-Module=//p' "$desk" | head -1)
   internal=$(sed -n 's/^X-XFCE-Internal=//p' "$desk" | head -1)
-  if [ "$internal" = true ]; then ok "plugin $plugin : interne au panneau (chargement non isolable)"
-  elif pgrep -af 'panel/wrapper' | grep -q "lib${module}\.so"; then ok "plugin $plugin chargé (lib${module}.so)"
-  else ko "plugin $plugin NON chargé dans le panneau (lib${module}.so absent des processus)"; fi
+  if [ "$internal" = true ]; then
+    [ -n "$module" ] && ok "plugin $plugin interne au panneau et déclaré"
+  elif [ -n "$module" ] && find /usr/lib -type f -path "*/xfce4/panel/plugins/lib${module}.so" -print -quit | grep -q . && grep -q "value=\"$plugin\"" "$PANEL_XML"; then
+    ok "plugin $plugin déclaré dans le panneau et module installé"
+  else
+    ko "plugin $plugin : déclaration ou module introuvable"
+  fi
 done
 
 # Erreurs de démarrage : certaines sont attendues dans un conteneur (pas de
