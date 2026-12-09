@@ -16,14 +16,22 @@
       <property name="nrows" type="uint" value="1"/>
       <property name="mode" type="uint" value="0"/>
       <property name="autohide-behavior" type="uint" value="0"/>
-      <property name="background-style" type="uint" value="0"/>
+      <property name="background-style" type="uint" value="1"/>
+      <property name="background-rgba" type="array">
+        <value type="double" value="0.125490"/>
+        <value type="double" value="0.149020"/>
+        <value type="double" value="0.188235"/>
+        <value type="double" value="1.000000"/>
+      </property>
       <property name="span-monitors" type="bool" value="false"/>
       <property name="plugin-ids" type="array">
+        <value type="int" value="10"/>
         <value type="int" value="1"/>
         <value type="int" value="2"/>
         <value type="int" value="3"/>
         <value type="int" value="4"/>
         <value type="int" value="5"/>
+        <value type="int" value="11"/>
       </property>
     </property>
 
@@ -40,11 +48,19 @@
       <property name="nrows" type="uint" value="1"/>
       <property name="mode" type="uint" value="0"/>
       <property name="autohide-behavior" type="uint" value="1"/>
-      <property name="background-style" type="uint" value="0"/>
+      <property name="background-style" type="uint" value="1"/>
+      <property name="background-rgba" type="array">
+        <value type="double" value="0.125490"/>
+        <value type="double" value="0.149020"/>
+        <value type="double" value="0.188235"/>
+        <value type="double" value="1.000000"/>
+      </property>
       <property name="span-monitors" type="bool" value="false"/>
       <property name="plugin-ids" type="array">
+        <value type="int" value="8"/>
         <value type="int" value="6"/>
         <value type="int" value="7"/>
+        <value type="int" value="9"/>
       </property>
     </property>
   </property>
@@ -80,5 +96,22 @@
       <property name="show-tooltips" type="bool" value="true"/>
     </property>
     <property name="plugin-7" type="string" value="docklike"/>
+    <!-- Transparent edge separators keep plugin wrapper windows away from rounded corners. -->
+    <property name="plugin-8" type="string" value="separator">
+      <property name="style" type="uint" value="0"/>
+      <property name="expand" type="bool" value="false"/>
+    </property>
+    <property name="plugin-9" type="string" value="separator">
+      <property name="style" type="uint" value="0"/>
+      <property name="expand" type="bool" value="false"/>
+    </property>
+    <property name="plugin-10" type="string" value="separator">
+      <property name="style" type="uint" value="0"/>
+      <property name="expand" type="bool" value="false"/>
+    </property>
+    <property name="plugin-11" type="string" value="separator">
+      <property name="style" type="uint" value="0"/>
+      <property name="expand" type="bool" value="false"/>
+    </property>
   </property>
 </channel>
