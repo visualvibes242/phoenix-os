@@ -172,8 +172,18 @@ sleep 10   # laisse finir xfdesktop, l'autostart du fond et le chargement des ic
 xwininfo -display "$DISP" -root -tree > "$OUT/x-window-tree.txt" 2>&1 || true
 while read -r wid; do
   [ -n "$wid" ] || continue
-  xwininfo -display "$DISP" -id "$wid" -all 2>/dev/null \
-    | grep -E 'xwininfo:|Depth:|Visual:|Map State:' >> "$OUT/panel-window-visuals.txt" || true
+  {
+    echo "Panel client:"
+    xwininfo -display "$DISP" -id "$wid" -all 2>/dev/null \
+      | grep -E 'xwininfo:|Parent window id:|Depth:|Visual:|Map State:' || true
+    parent=$(xwininfo -display "$DISP" -id "$wid" -tree 2>/dev/null \
+      | awk '/Parent window id:/ {print $4; exit}')
+    if [ -n "$parent" ]; then
+      echo "Panel frame $parent:"
+      xwininfo -display "$DISP" -id "$parent" -all 2>/dev/null \
+        | grep -E 'xwininfo:|Parent window id:|Depth:|Visual:|Map State:' || true
+    fi
+  } >> "$OUT/panel-window-visuals.txt"
 done < <(awk '/"xfce4-panel"/ {print $1}' "$OUT/x-window-tree.txt")
 if [ -s "$OUT/panel-window-visuals.txt" ]; then
   cat "$OUT/panel-window-visuals.txt" | tee -a "$OUT/checks.log"
