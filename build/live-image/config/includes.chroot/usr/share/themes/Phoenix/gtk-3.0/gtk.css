@@ -122,12 +122,11 @@ tooltip {
 }
 
 /* XFCE panels (dock and system capsule).
-   Use an opaque Phoenix surface here: alpha blending in the panel window can
-   expose the X11/ARGB fallback as black on some compositors and in software
-   rendering. Rounded corners and the floating silhouette remain provided by
-   GTK; this avoids black transparency bleed without changing the wallpaper. */
+   background-style=0 in xfce4-panel.xml: background, translucency and corners
+   come from here. Translucency needs the xfwm4 compositor; without it the
+   background is drawn opaque. */
 #XfcePanelWindow, .xfce4-panel {
-  background-color: @phoenix_surface;
+  background-color: alpha(@phoenix_surface, 0.90);
   background-image: none;
   color: @phoenix_text;
   border: 1px solid alpha(@phoenix_text, 0.08);
