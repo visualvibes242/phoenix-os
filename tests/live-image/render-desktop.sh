@@ -174,7 +174,7 @@ while read -r wid; do
   [ -n "$wid" ] || continue
   xwininfo -display "$DISP" -id "$wid" -all 2>/dev/null \
     | grep -E 'xwininfo:|Depth:|Visual:|Map State:' >> "$OUT/panel-window-visuals.txt" || true
-done < <(sed -n 's/^ *\\(0x[0-9a-fA-F]*\\) .*"xfce4-panel".*/\\1/p' "$OUT/x-window-tree.txt")
+done < <(awk '/"xfce4-panel"/ {print $1}' "$OUT/x-window-tree.txt")
 if [ -s "$OUT/panel-window-visuals.txt" ]; then
   cat "$OUT/panel-window-visuals.txt" | tee -a "$OUT/checks.log"
 else
