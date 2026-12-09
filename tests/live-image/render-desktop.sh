@@ -69,7 +69,7 @@ done
 warn "non installés dans le conteneur (sans objet hors ISO/matériel) : ${EXCLUDED[*]}"
 
 # Outils de test uniquement (absents de l'ISO).
-TOOLS=(xvfb xauth x11-utils x11-apps xdotool imagemagick librsvg2-bin procps)
+TOOLS=(xvfb xauth x11-utils x11-apps xdotool imagemagick librsvg2-bin procps xfce4-screenshooter)
 
 section "Installation (avec les paquets recommandés, comme live-build)"
 apt-get install -y "${INSTALL[@]}" "${TOOLS[@]}" > "$OUT/apt-install.log" 2>&1 \
@@ -210,6 +210,16 @@ fi
 pgrep -u "$LIVE_USER" -x xfwm4 >/dev/null && ok "gestionnaire de fenêtres XFWM4 actif" || ko "gestionnaire de fenêtres XFWM4 absent"
 echo "    thème xfwm4 : $(as_user xfconf-query -c xfwm4 -p /general/theme 2>&1 || true)"
 echo "    thème GTK   : $(as_user xfconf-query -c xsettings -p /Net/ThemeName 2>&1 || true)"
+{
+  for panel_id in 1 2; do
+    echo "panel-$panel_id background-style:"
+    as_user xfconf-query -c xfce4-panel -p "/panels/panel-$panel_id/background-style" 2>&1 || true
+    echo "panel-$panel_id background-rgba:"
+    as_user xfconf-query -c xfce4-panel -p "/panels/panel-$panel_id/background-rgba" 2>&1 || true
+    echo "panel-$panel_id plugin-ids:"
+    as_user xfconf-query -c xfce4-panel -p "/panels/panel-$panel_id/plugin-ids" 2>&1 || true
+  done
+} > "$OUT/panel-settings.txt"
 echo "    icônes      : $(as_user xfconf-query -c xsettings -p /Net/IconThemeName 2>&1 || true)"
 [ "$(as_user xfconf-query -c xsettings -p /Net/IconThemeName 2>/dev/null || true)" = Phoenix ] \
   && ok "thème d'icônes actif : Phoenix" || warn "thème d'icônes actif différent de Phoenix"
@@ -271,18 +281,24 @@ n=$(grep -ciE 'warning|critical|error' "$OUT/xfce-session.log" || true)
 section "Captures d'écran (Xvfb, rendu logiciel)"
 shot() {
   local file="$OUT/$1.png" raw="$OUT/$1.xwd" std
-  # -root utilise le drawable racine X11. Le mode -screen a bloqué sous
-  # Xvfb lors du dernier rendu et a laissé un fichier XWD vide.
-  if ! timeout 20s xwd -display "$DISP" -root -silent -out "$raw" 2>>"$OUT/import.log"; then
-    ko "capture X11 $1 impossible ou expirée (voir import.log)"; return
+  # Prefer Xfce's own screenshot path so the compositor's final desktop image
+  # is captured, rather than reading only the X11 root drawable with xwd.
+  if ! as_user timeout 20s xfce4-screenshooter --fullscreen --save "$file" --no-border \
+      > "$OUT/screenshot-$1.log" 2>&1 || [ ! -s "$file" ]; then
+    warn "xfce4-screenshooter indisponible pour $1 ; repli sur xwd"
+    rm -f "$file"
+    # xwd -root is the fallback; -screen previously hung under Xvfb.
+    if ! timeout 20s xwd -display "$DISP" -root -silent -out "$raw" 2>>"$OUT/import.log"; then
+      ko "capture X11 $1 impossible ou expirée (voir import.log)"; return
+    fi
+    if [ ! -s "$raw" ]; then
+      ko "capture X11 $1 vide (voir import.log)"; return
+    fi
+    if ! convert "$raw" "$file" 2>>"$OUT/import.log" || [ ! -s "$file" ]; then
+      ko "conversion PNG $1 impossible (voir import.log)"; return
+    fi
+    rm -f "$raw"
   fi
-  if [ ! -s "$raw" ]; then
-    ko "capture X11 $1 vide (voir import.log)"; return
-  fi
-  if ! convert "$raw" "$file" 2>>"$OUT/import.log" || [ ! -s "$file" ]; then
-    ko "conversion PNG $1 impossible (voir import.log)"; return
-  fi
-  rm -f "$raw"
   [ "$(identify -format '%wx%h' "$file")" = 1920x1080 ] && ok "capture $1.png en 1920x1080" || ko "capture $1 : dimensions inattendues"
   std=$(convert "$file" -colorspace Gray -format '%[fx:standard_deviation]' info:)
   awk "BEGIN{exit !($std > 0.02)}" && ok "capture $1 non vide (écart-type $std)" || ko "capture $1 quasi uniforme : écran vide"
