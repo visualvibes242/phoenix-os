@@ -113,13 +113,22 @@ mkdir -p "$RUNDIR" && chown "$LIVE_USER:$LIVE_USER" "$RUNDIR" && chmod 700 "$RUN
 [ -f "/home/$LIVE_USER/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml" ] \
   && ok "profil utilisateur créé depuis /etc/skel" || ko "/etc/skel n'a pas fourni la configuration XFCE"
 
-Xvfb "$DISP" -screen 0 1920x1080x24 -ac -nolisten tcp \
+# XFCE's rounded, translucent panel needs an ARGB-capable X visual.
+# Xvfb's default 24-bit-only setup can leave the unused panel-window corners
+# black even when XFWM composition is enabled. Advertise depth-32 pixmaps so
+# GTK/X11 can create the alpha surfaces used by the Phoenix panel theme.
+Xvfb "$DISP" -screen 0 1920x1080x24 -pixdepths 24 32 -ac -nolisten tcp \
   +extension COMPOSITE +extension DAMAGE +extension RENDER +extension XFIXES \
   > "$OUT/xvfb.log" 2>&1 &
 for _ in $(seq 1 30); do xdpyinfo -display "$DISP" >/dev/null 2>&1 && break; sleep 1; done
 xdpyinfo -display "$DISP" >/dev/null 2>&1 && ok "serveur X (Xvfb) démarré" || { ko "Xvfb n'a pas démarré"; cat "$OUT/xvfb.log"; exit 1; }
 xdpyinfo -display "$DISP" > "$OUT/xdpyinfo.txt"
-grep -E 'dimensions|Composite' "$OUT/xdpyinfo.txt" | sed 's/^ */    /' | tee -a "$OUT/checks.log"
+grep -E 'dimensions|Composite|depths \(' "$OUT/xdpyinfo.txt" | sed 's/^ */    /' | tee -a "$OUT/checks.log"
+if grep -Eq '^  depth 32, (\([0-9]+ visuals?\)|visuals)' "$OUT/xdpyinfo.txt"; then
+  ok "Xvfb expose une profondeur 32 bits pour les surfaces alpha"
+else
+  warn "Xvfb n'annonce pas de visuel 32 bits ; la transparence arrondie peut rester imparfaite dans ce rendu"
+fi
 # Éviter grep -q dans un pipeline sous pipefail : le SIGPIPE de xdpyinfo
 # pouvait faire échouer le contrôle alors que la résolution était correcte.
 if grep -F 'dimensions:    1920x1080 pixels' "$OUT/xdpyinfo.txt" >/dev/null; then
