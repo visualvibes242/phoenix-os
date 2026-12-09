@@ -113,11 +113,11 @@ mkdir -p "$RUNDIR" && chown "$LIVE_USER:$LIVE_USER" "$RUNDIR" && chmod 700 "$RUN
 [ -f "/home/$LIVE_USER/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml" ] \
   && ok "profil utilisateur créé depuis /etc/skel" || ko "/etc/skel n'a pas fourni la configuration XFCE"
 
-# XFCE's rounded, translucent panels need an ARGB-capable X screen.
-# Use a depth-32 root screen (not merely 32-bit pixmap support on a depth-24
-# root): otherwise root-window captures can show transparent panel corners
-# as black even while the panel client itself has a depth-32 visual.
-Xvfb "$DISP" -screen 0 1920x1080x32 -ac -nolisten tcp \
+# XFCE's rounded, translucent panel needs an ARGB-capable X visual.
+# Xvfb's default 24-bit-only setup can leave the unused panel-window corners
+# black even when XFWM composition is enabled. Advertise depth-32 pixmaps so
+# GTK/X11 can create the alpha surfaces used by the Phoenix panel theme.
+Xvfb "$DISP" -screen 0 1920x1080x24 -pixdepths 24 32 -ac -nolisten tcp \
   +extension COMPOSITE +extension DAMAGE +extension RENDER +extension XFIXES \
   > "$OUT/xvfb.log" 2>&1 &
 for _ in $(seq 1 30); do xdpyinfo -display "$DISP" >/dev/null 2>&1 && break; sleep 1; done
