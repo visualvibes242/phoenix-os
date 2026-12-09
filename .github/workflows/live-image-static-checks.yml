@@ -1,0 +1,22 @@
+name: Live image static checks
+
+on:
+  push:
+    paths:
+      - "build/live-image/**"
+      - "tests/live-image/**"
+      - ".github/workflows/live-image-static-checks.yml"
+  pull_request:
+    paths:
+      - "build/live-image/**"
+      - "tests/live-image/**"
+
+jobs:
+  static-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Wallpaper configuration
+        run: sh tests/live-image/check-wallpaper.sh
+      - name: Dock, panel and icon configuration
+        run: sh tests/live-image/check-dock.sh
