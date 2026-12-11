@@ -20,3 +20,5 @@ jobs:
         run: sh tests/live-image/check-wallpaper.sh
       - name: Dock, panel and icon configuration
         run: sh tests/live-image/check-dock.sh
+      - name: Window theme (xfwm4) completeness
+        run: sh tests/live-image/check-xfwm4-theme.sh

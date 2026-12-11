@@ -1,0 +1,14 @@
+#!/bin/sh
+# Génère les images du thème de fenêtres xfwm4 « Phoenix » (barre de titre,
+# bordures, boutons). Sans elles, xfwm4 ne peut pas appliquer le thème.
+set -e
+
+GEN=/usr/lib/phoenix-os/gen-xfwm4-theme.py
+
+if [ ! -f "$GEN" ]; then
+    echo "phoenix-xfwm4: $GEN absent de l'image" >&2
+    exit 1
+fi
+
+python3 /usr/lib/phoenix-os/gen-xfwm4-theme.py /usr/share/themes/Phoenix/xfwm4
+echo "phoenix-xfwm4: $(ls /usr/share/themes/Phoenix/xfwm4/*.xpm | wc -l) images générées"
