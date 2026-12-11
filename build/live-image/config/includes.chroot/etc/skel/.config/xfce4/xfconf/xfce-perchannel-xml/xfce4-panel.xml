@@ -36,8 +36,9 @@
     </property>
 
     <!-- Dock Phoenix : centré en bas, ajusté au contenu, masquage intelligent
-         (il ne se cache que lorsqu'une fenêtre le chevauche). Fond, translucidité
-         et arrondis viennent du thème GTK (background-style=0). -->
+         (il ne se cache que lorsqu'une fenêtre le chevauche). Fond uni et opaque
+         (background-style=1, surface Phoenix #202630) ; les coins arrondis
+         viennent du thème GTK (classes .panel-1 / .panel-2). -->
     <property name="panel-2" type="empty">
       <property name="position" type="string" value="p=10;x=0;y=0"/>
       <property name="length" type="uint" value="1"/>
