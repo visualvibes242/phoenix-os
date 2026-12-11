@@ -1,4 +1,11 @@
 /* Phoenix OS GTK 3 theme — restrained Windows 11 / SteamOS-inspired surfaces. */
+
+/* Base : un thème GTK 3 ne reprend rien de ses voisins. Sans cette ligne, tout
+   widget non redéfini plus bas (onglets, curseurs, interrupteurs, en-têtes de
+   listes, barres d'outils…) s'affiche sans style. On part du thème Adwaita
+   sombre intégré à GTK, puis on le surcharge avec la palette Phoenix. */
+@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");
+
 @define-color phoenix_bg #15191F;
 @define-color phoenix_surface #202630;
 @define-color phoenix_elevated #303B49;
